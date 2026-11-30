@@ -194,13 +194,14 @@ public class NoteIngestService {
     /**
      * Draft multiple choice questions for one grade, subject and topic, written by the chat model from the
      * content uploaded for exactly that grade. Nothing is stored. `avoid` holds questions not to repeat.
+     * A blank `topic` means a general quiz: the questions are drawn from every topic of the subject.
      */
     public Map<String, Object> generateQuiz(String schoolId, String gradeId, String subjectId, String topic,
                                             Integer count, List<String> avoid) {
         requireId("schoolId", schoolId);
         requireId("gradeId", gradeId);
         requireId("subjectId", subjectId);
-        String cleanTopic = cleanTopic(topic);
+        String cleanTopic = topic == null || topic.isBlank() ? null : cleanTopic(topic);
         int n = count == null ? DEFAULT_QUIZ_QUESTIONS : count;
         if (n < 1 || n > MAX_QUIZ_QUESTIONS) {
             throw bad("count must be a whole number from 1 to " + MAX_QUIZ_QUESTIONS);
@@ -227,8 +228,10 @@ public class NoteIngestService {
                     "--school=" + schoolId,
                     "--grade-id=" + gradeId,
                     "--subject-id=" + subjectId,
-                    "--topic=" + cleanTopic,
                     "--count=" + n));
+            if (cleanTopic != null) {
+                args.add("--topic=" + cleanTopic);
+            }
             if (!earlier.isEmpty()) {
                 // A file, not arguments: fifty questions are too much for a command line.
                 Path avoidFile = dir.resolve("avoid.json");
