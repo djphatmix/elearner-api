@@ -1,0 +1,66 @@
+package ls.co.elearner.learner.controller;
+
+import jakarta.validation.Valid;
+import ls.co.elearner.learner.dto.AllocationHistoryResponse;
+import ls.co.elearner.learner.dto.CreateLearnerRequest;
+import ls.co.elearner.learner.dto.LearnerResponse;
+import ls.co.elearner.learner.dto.UpdateLearnerRequest;
+import ls.co.elearner.learner.mapper.LearnerGroupAllocationMapper;
+import ls.co.elearner.learner.mapper.LearnerMapper;
+import ls.co.elearner.learner.service.LearnerService;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/learners")
+public class LearnerController {
+
+    private final LearnerService learnerService;
+
+    public LearnerController(LearnerService learnerService) {
+        this.learnerService = learnerService;
+    }
+
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    public void addLearner(@Valid @RequestBody CreateLearnerRequest createLearnerRequest) {
+        learnerService.addLearner(createLearnerRequest);
+    }
+
+    @GetMapping
+    public LearnerResponse listLearners(
+            @RequestParam Long accountId,
+            @RequestParam(required = false) Long gradeId,
+            @RequestParam(required = false) Long groupId,
+            @RequestParam(required = false) Boolean unassignedOnly,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "profile.createdAt"));
+        return LearnerMapper.toResponse(learnerService.listLearners(accountId, gradeId, groupId, unassignedOnly, pageable));
+    }
+
+    @GetMapping("/{id}/allocation-history")
+    public List<AllocationHistoryResponse> getAllocationHistory(@PathVariable Long id) {
+        return learnerService.listAllocationHistory(id).stream()
+                .map(LearnerGroupAllocationMapper::toResponse)
+                .toList();
+    }
+
+    @PutMapping("/{id}")
+    public void updateLearner(@PathVariable Long id,
+                              @Valid @RequestBody UpdateLearnerRequest updateLearnerRequest) {
+        learnerService.updateLearner(id, updateLearnerRequest);
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteLearner(@PathVariable Long id) {
+        learnerService.deleteLearner(id);
+    }
+}

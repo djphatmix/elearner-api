@@ -1,0 +1,46 @@
+package ls.co.elearner.learner.entity;
+
+import jakarta.persistence.*;
+import ls.co.elearner.grade.entity.Group;
+import ls.co.elearner.learner.enums.Gender;
+import ls.co.elearner.profile.entity.Profile;
+import lombok.Getter;
+import lombok.Setter;
+
+import java.time.LocalDate;
+
+@Getter
+@Setter
+@Entity
+@Table(name = "learner", uniqueConstraints = {
+        @UniqueConstraint(name = "uk_learner_profile", columnNames = "profile_id")
+})
+public class Learner {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @OneToOne(fetch = FetchType.LAZY, optional = false,
+            cascade = {CascadeType.PERSIST, CascadeType.MERGE, CascadeType.REMOVE})
+    @JoinColumn(name = "profile_id", nullable = false, unique = true)
+    private Profile profile;
+
+    @Column(length = 40)
+    private String admissionNumber;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 10)
+    private Gender gender;
+
+    @Column
+    private LocalDate dateOfBirth;
+
+    @Column(columnDefinition = "TEXT")
+    private String photo;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "group_id")
+    private Group group;
+
+}

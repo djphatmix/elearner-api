@@ -1,0 +1,81 @@
+package ls.co.elearner.teacher.controller;
+
+import ls.co.elearner.exception.ApiException;
+import ls.co.elearner.teacher.service.TeacherService;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.http.HttpStatus;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@WebMvcTest(TeacherController.class)
+class TeacherControllerTest {
+
+    private static final String VALID_CREATE_BODY = """
+            {"accountId":1,"firstName":"Thandi","lastName":"Mokoena",
+             "emailAddress":"thandi@school.test","contactNumber":"0821234567"}
+            """;
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockBean
+    private TeacherService teacherService;
+
+    @Test
+    void addTeacherReturnsCreated() throws Exception {
+        mockMvc.perform(post("/api/teachers")
+                        .contentType("application/json")
+                        .content(VALID_CREATE_BODY))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void addTeacherRejectsInvalidEmail() throws Exception {
+        mockMvc.perform(post("/api/teachers")
+                        .contentType("application/json")
+                        .content(VALID_CREATE_BODY.replace("thandi@school.test", "not-an-email")))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void deleteTeacherReturnsNoContent() throws Exception {
+        mockMvc.perform(delete("/api/teachers/5"))
+                .andExpect(status().isNoContent());
+        verify(teacherService).deleteTeacher(5L);
+    }
+
+    @Test
+    void deleteUnknownTeacherReturnsNotFound() throws Exception {
+        doThrow(new ApiException("Teacher not found", HttpStatus.NOT_FOUND))
+                .when(teacherService).deleteTeacher(anyLong());
+
+        mockMvc.perform(delete("/api/teachers/9"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void duplicateEmailAddressReturnsConflict() throws Exception {
+        doThrow(new ApiException("Email address is already in use", HttpStatus.CONFLICT))
+                .when(teacherService).addTeacher(any());
+
+        mockMvc.perform(post("/api/teachers")
+                        .contentType("application/json")
+                        .content(VALID_CREATE_BODY))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void listTeachersRequiresAccountId() throws Exception {
+        mockMvc.perform(get("/api/teachers"))
+                .andExpect(status().isBadRequest());
+    }
+}

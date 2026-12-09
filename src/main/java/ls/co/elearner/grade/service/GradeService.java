@@ -1,0 +1,32 @@
+package ls.co.elearner.grade.service;
+
+import ls.co.elearner.grade.dto.CreateGradeRequest;
+import ls.co.elearner.grade.dto.CreateGroupRequest;
+import ls.co.elearner.grade.dto.UpdateGradeRequest;
+import ls.co.elearner.grade.entity.Grade;
+import ls.co.elearner.grade.entity.Group;
+
+import java.util.List;
+
+public interface GradeService {
+
+    Grade createGrade(CreateGradeRequest request);
+
+    List<Grade> listGrades(Long accountId);
+
+    Grade getGrade(Long gradeId);
+
+    Grade updateGrade(Long gradeId, UpdateGradeRequest request);
+
+    void deleteGrade(Long gradeId);
+
+    List<Group> listGroups(Long gradeId);
+
+    Group addGroup(Long gradeId, CreateGroupRequest request);
+
+    Group renameGroup(Long gradeId, Long groupId, CreateGroupRequest request);
+
+    void deleteGroup(Long gradeId, Long groupId);
+
+    Group getGroupForAccount(Long groupId, Long accountId);
+}
