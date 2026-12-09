@@ -8,7 +8,6 @@ public record LearnerListItemResponse(
         Long id,
         Long profileId,
         Long accountId,
-        String admissionNumber,
         String firstName,
         String lastName,
         String emailAddress,

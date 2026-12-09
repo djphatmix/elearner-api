@@ -26,9 +26,6 @@ public class Learner {
     @JoinColumn(name = "profile_id", nullable = false, unique = true)
     private Profile profile;
 
-    @Column(length = 40)
-    private String admissionNumber;
-
     @Enumerated(EnumType.STRING)
     @Column(length = 10)
     private Gender gender;

@@ -20,7 +20,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class LearnerControllerTest {
 
     private static final String VALID_CREATE_BODY = """
-            {"accountId":1,"admissionNumber":"ADM-001","firstName":"Thandi","lastName":"Mokoena",
+            {"accountId":1,"firstName":"Thandi","lastName":"Mokoena",
              "emailAddress":"thandi@school.test","contactNumber":"0821234567"}
             """;
 
@@ -64,7 +64,7 @@ class LearnerControllerTest {
 
     @Test
     void duplicateEmailAddressReturnsConflict() throws Exception {
-        doThrow(new ApiException("Email address is already in use", HttpStatus.CONFLICT))
+        doThrow(new ApiException("\"learner@school.test\" is already registered to another user", HttpStatus.CONFLICT))
                 .when(learnerService).addLearner(any());
 
         mockMvc.perform(post("/api/learners")

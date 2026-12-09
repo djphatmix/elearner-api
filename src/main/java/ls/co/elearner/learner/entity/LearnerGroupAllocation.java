@@ -1,9 +1,7 @@
 package ls.co.elearner.learner.entity;
 
 import jakarta.persistence.*;
-import ls.co.elearner.account.entity.Account;
 import ls.co.elearner.grade.entity.Group;
-import ls.co.elearner.learner.enums.AllocationMethod;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -23,10 +21,6 @@ public class LearnerGroupAllocation {
     @JoinColumn(name = "learner_id", nullable = false)
     private Learner learner;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "account_id", nullable = false)
-    private Account account;
-
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "previous_group_id")
     private Group previousGroup;
@@ -34,10 +28,6 @@ public class LearnerGroupAllocation {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "new_group_id")
     private Group newGroup;
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "allocation_method", nullable = false, length = 20)
-    private AllocationMethod allocationMethod;
 
     @Column(name = "performed_by", length = 120)
     private String performedBy;

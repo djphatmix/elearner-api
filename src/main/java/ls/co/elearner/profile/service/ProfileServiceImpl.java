@@ -3,7 +3,7 @@ package ls.co.elearner.profile.service;
 import ls.co.elearner.account.dto.FirstAdministratorRequest;
 import ls.co.elearner.account.entity.Account;
 import ls.co.elearner.account.enums.AccountStatus;
-import ls.co.elearner.exception.BusinessRuleException;
+import ls.co.elearner.exception.ApiException;
 import ls.co.elearner.profile.entity.Profile;
 import ls.co.elearner.profile.mapper.ProfileMapper;
 import ls.co.elearner.profile.repository.ProfileRepository;
@@ -24,8 +24,11 @@ public class ProfileServiceImpl implements ProfileService {
 
     @Override
     @Transactional(readOnly = true)
-    public boolean isEmailAddressInUse(String emailAddress) {
-        return profileRepository.existsByEmailAddress(normaliseEmailAddress(emailAddress));
+    public void checkIfEmailAddressAlreadyExists(String emailAddress) {
+        String normalisedEmailAddress = normaliseEmailAddress(emailAddress);
+        if (profileRepository.existsByEmailAddress(normalisedEmailAddress)) {
+            throw new ApiException("\"" + normalisedEmailAddress + "\" is already registered to another user", HttpStatus.CONFLICT);
+        }
     }
 
     @Override
@@ -38,16 +41,6 @@ public class ProfileServiceImpl implements ProfileService {
     @Transactional
     public void deleteProfile(Profile profile) {
         profileRepository.delete(profile);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public void assertEmailAddressAvailable(String emailAddress) {
-        String normalisedEmailAddress = normaliseEmailAddress(emailAddress);
-        if (profileRepository.existsByEmailAddress(normalisedEmailAddress)) {
-            throw new BusinessRuleException(HttpStatus.CONFLICT,
-                    "\"" + normalisedEmailAddress + "\" is already registered to another user");
-        }
     }
 
     @Override

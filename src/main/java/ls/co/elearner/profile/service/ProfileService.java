@@ -8,9 +8,7 @@ import java.time.Instant;
 
 public interface ProfileService {
 
-    void assertEmailAddressAvailable(String emailAddress);
-
-    boolean isEmailAddressInUse(String emailAddress);
+    void checkIfEmailAddressAlreadyExists(String emailAddress);
 
     Profile saveProfile(Profile profile);
 

@@ -10,7 +10,6 @@ import java.time.LocalDate;
 
 public record CreateLearnerRequest(
         @NotNull(message = "The school account is required") Long accountId,
-        @NotBlank(message = "Admission number is required") @Size(max = 40) String admissionNumber,
         @NotBlank(message = "First name is required") @Size(max = 80) String firstName,
         @NotBlank(message = "Last name is required") @Size(max = 80) String lastName,
         @NotBlank(message = "Email address is required") @Email @Size(max = 120) String emailAddress,

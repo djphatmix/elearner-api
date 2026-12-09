@@ -10,7 +10,6 @@ public record UpdateLearnerRequest(
         @Size(max = 80) String lastName,
         @Email @Size(max = 120) String emailAddress,
         @Size(max = 40) String contactNumber,
-        @Size(max = 40) String admissionNumber,
         Gender gender,
         LocalDate dateOfBirth,
         @Size(max = 200000) String photo,

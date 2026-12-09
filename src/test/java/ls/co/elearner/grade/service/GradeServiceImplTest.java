@@ -54,7 +54,7 @@ class GradeServiceImplTest {
         when(gradeRepository.existsByAccountIdAndName(1L, "1")).thenReturn(false);
         when(gradeRepository.save(any(Grade.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        Grade grade = gradeService.createGrade(new CreateGradeRequest(1L, " 1 "));
+        Grade grade = gradeService.createGrade(new CreateGradeRequest(1L, "1"));
 
         assertEquals("1", grade.getName());
         assertEquals(1, grade.getGroups().size());

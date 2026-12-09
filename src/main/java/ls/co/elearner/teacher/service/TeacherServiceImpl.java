@@ -36,10 +36,7 @@ public class TeacherServiceImpl implements TeacherService {
     public void addTeacher(CreateTeacherRequest createTeacherRequest) {
         Account account = accountService.getAccount(createTeacherRequest.accountId());
 
-        String normalisedEmailAddress = createTeacherRequest.emailAddress().toLowerCase();
-        if (profileService.isEmailAddressInUse(normalisedEmailAddress)) {
-            throw new ApiException("Email address is already in use", HttpStatus.CONFLICT);
-        }
+        profileService.checkIfEmailAddressAlreadyExists(createTeacherRequest.emailAddress());
 
         Profile profile = ProfileMapper.toProfile(createTeacherRequest, account);
         Teacher teacher = new Teacher();

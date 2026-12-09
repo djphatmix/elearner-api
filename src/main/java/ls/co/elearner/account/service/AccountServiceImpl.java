@@ -36,7 +36,7 @@ public class AccountServiceImpl implements AccountService {
     @Transactional
     public AccountDetailResponse createAccount(CreateAccountRequest createAccountRequest) {
         FirstAdministratorRequest firstAdministratorRequest = createAccountRequest.firstAdministratorRequest();
-        profileService.assertEmailAddressAvailable(firstAdministratorRequest.emailAddress());
+        profileService.checkIfEmailAddressAlreadyExists(firstAdministratorRequest.emailAddress());
 
         Account account = AccountMapper.toEntity(createAccountRequest.accountDetailsRequest(), Instant.now());
         account = accountRepository.save(account);
@@ -93,9 +93,7 @@ public class AccountServiceImpl implements AccountService {
         String oldEmail = account.getEmailAddress().toLowerCase();
         String newEmail = updateAccountRequest.emailAddress().toLowerCase();
         if (!oldEmail.equals(newEmail)) {
-            if (profileRepository.existsByEmailAddress(newEmail)) {
-                throw new ApiException("Email address is already in use", HttpStatus.CONFLICT);
-            }
+            profileService.checkIfEmailAddressAlreadyExists(newEmail);
         }
 
         // If suspending the account, all users of this school will be locked out (SA-10)

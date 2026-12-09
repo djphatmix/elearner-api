@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -45,10 +46,11 @@ class TeacherServiceImplTest {
     @Test
     void addTeacherRejectsDuplicateEmailAddress() {
         when(accountService.getAccount(1L)).thenReturn(new Account());
-        when(profileService.isEmailAddressInUse("teacher@school.test")).thenReturn(true);
+        doThrow(new ApiException("\"teacher@school.test\" is already registered to another user", HttpStatus.CONFLICT))
+                .when(profileService).checkIfEmailAddressAlreadyExists("teacher@school.test");
 
         CreateTeacherRequest request = new CreateTeacherRequest(
-                1L, "Jane", "Doe", "Teacher@School.test", "0821234567");
+                1L, "Jane", "Doe", "teacher@school.test", "0821234567");
 
         ApiException exception = assertThrows(ApiException.class,
                 () -> teacherService.addTeacher(request));

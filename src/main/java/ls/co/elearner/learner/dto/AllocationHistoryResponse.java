@@ -9,7 +9,6 @@ public record AllocationHistoryResponse(
         String previousGroupName,
         Long newGroupId,
         String newGroupName,
-        String allocationMethod,
         String performedBy,
         Instant allocatedAt
 ) {

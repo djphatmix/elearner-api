@@ -16,7 +16,6 @@ public final class LearnerGroupAllocationMapper {
                 allocation.getPreviousGroup() == null ? null : allocation.getPreviousGroup().getName(),
                 allocation.getNewGroup() == null ? null : allocation.getNewGroup().getId(),
                 allocation.getNewGroup() == null ? null : allocation.getNewGroup().getName(),
-                allocation.getAllocationMethod().name(),
                 allocation.getPerformedBy(),
                 allocation.getAllocatedAt()
         );

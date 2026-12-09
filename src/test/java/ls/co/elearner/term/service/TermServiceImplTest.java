@@ -1,0 +1,104 @@
+package ls.co.elearner.term.service;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import ls.co.elearner.exception.ApiException;
+import ls.co.elearner.term.dto.CreateTermRequest;
+import ls.co.elearner.term.entity.Term;
+import ls.co.elearner.term.repository.TermRepository;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
+
+@ExtendWith(MockitoExtension.class)
+class TermServiceImplTest {
+
+    @Mock
+    private TermRepository termRepository;
+
+    @InjectMocks
+    private TermServiceImpl termService;
+
+    @Test
+    void createTerm_savesTermWhenNoOverlap() {
+        LocalDate start = LocalDate.of(2025, 1, 15);
+        LocalDate end = LocalDate.of(2025, 4, 11);
+        when(termRepository.existsOverlapping(2025, start, end)).thenReturn(false);
+        when(termRepository.save(any(Term.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Term saved = termService.createTerm(new CreateTermRequest("Term 1", 2025, start, end));
+
+        assertEquals("Term 1", saved.getName());
+        assertEquals(2025, saved.getYear());
+        assertEquals(start, saved.getStartDate());
+        assertEquals(end, saved.getEndDate());
+        verify(termRepository).save(any(Term.class));
+    }
+
+    @Test
+    void createTerm_throwsApiExceptionWhenOverlapping() {
+        LocalDate start = LocalDate.of(2025, 3, 1);
+        LocalDate end = LocalDate.of(2025, 5, 1);
+        when(termRepository.existsOverlapping(2025, start, end)).thenReturn(true);
+
+        ApiException ex = assertThrows(ApiException.class,
+                () -> termService.createTerm(new CreateTermRequest("Term 2", 2025, start, end)));
+        assertEquals(HttpStatus.CONFLICT, ex.getHttpStatus());
+        verify(termRepository, never()).save(any(Term.class));
+    }
+
+    @Test
+    void createTerm_rejectsEndDateBeforeStartDate() {
+        LocalDate start = LocalDate.of(2025, 4, 11);
+        LocalDate end = LocalDate.of(2025, 1, 15);
+
+        ApiException ex = assertThrows(ApiException.class,
+                () -> termService.createTerm(new CreateTermRequest("Term 1", 2025, start, end)));
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getHttpStatus());
+        verify(termRepository, never()).save(any(Term.class));
+    }
+
+    @Test
+    void getTerm_returnsTermWhenFound() {
+        Term term = new Term();
+        term.setName("Term 1");
+        when(termRepository.findById(1L)).thenReturn(Optional.of(term));
+
+        assertEquals("Term 1", termService.getTerm(1L).getName());
+    }
+
+    @Test
+    void getTerm_throwsNotFoundWhenMissing() {
+        when(termRepository.findById(99L)).thenReturn(Optional.empty());
+
+        ApiException ex = assertThrows(ApiException.class, () -> termService.getTerm(99L));
+        assertEquals(HttpStatus.NOT_FOUND, ex.getHttpStatus());
+    }
+
+    @Test
+    void listTerms_returnsAllTermsWhenNoYearGiven() {
+        when(termRepository.findAll(any(Sort.class))).thenReturn(List.of(new Term(), new Term()));
+
+        assertEquals(2, termService.listTerms(null).size());
+    }
+
+    @Test
+    void listTerms_filtersByYearWhenGiven() {
+        when(termRepository.findByYear(eq(2026), any(Sort.class))).thenReturn(List.of(new Term()));
+
+        assertEquals(1, termService.listTerms(2026).size());
+    }
+}

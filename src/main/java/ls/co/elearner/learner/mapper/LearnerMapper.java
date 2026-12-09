@@ -16,10 +16,9 @@ public final class LearnerMapper {
     }
 
     public static Learner toLearner(CreateLearnerRequest createLearnerRequest, Profile profile,
-                                    String admissionNumber, Group group) {
+                                    Group group) {
         Learner learner = new Learner();
         learner.setProfile(profile);
-        learner.setAdmissionNumber(admissionNumber);
         learner.setGender(createLearnerRequest.gender());
         learner.setDateOfBirth(createLearnerRequest.dateOfBirth());
         learner.setPhoto(blankToNull(createLearnerRequest.photo()));
@@ -36,7 +35,6 @@ public final class LearnerMapper {
                 learner.getId(),
                 learner.getProfile().getId(),
                 learner.getProfile().getAccount().getId(),
-                learner.getAdmissionNumber(),
                 learner.getProfile().getFirstName(),
                 learner.getProfile().getLastName(),
                 learner.getProfile().getEmailAddress(),

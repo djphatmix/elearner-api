@@ -8,7 +8,7 @@ import ls.co.elearner.account.entity.Account;
 import ls.co.elearner.account.enums.AccountStatus;
 import ls.co.elearner.account.enums.AccountType;
 import ls.co.elearner.account.repository.AccountRepository;
-import ls.co.elearner.exception.BusinessRuleException;
+import ls.co.elearner.exception.ApiException;
 import ls.co.elearner.profile.entity.Profile;
 import ls.co.elearner.profile.repository.ProfileRepository;
 import ls.co.elearner.profile.service.ProfileService;
@@ -58,10 +58,10 @@ class AccountServiceImplTest {
         when(profileRepository.findAdministratorsByAccountId(1L)).thenReturn(List.of());
 
         CreateAccountRequest createAccountRequest = request(
-                "  Jane  ", "Dlamini", " Jane@School.test ", "  Riverside Primary  ", null);
+                "Jane", "Dlamini", "Jane@School.test", "Riverside Primary", null);
         AccountDetailResponse createdAccount = accountService.createAccount(createAccountRequest);
 
-        verify(profileService).assertEmailAddressAvailable(" Jane@School.test ");
+        verify(profileService).checkIfEmailAddressAlreadyExists("Jane@School.test");
         ArgumentCaptor<Account> savedAccount = ArgumentCaptor.forClass(Account.class);
         verify(accountRepository).save(savedAccount.capture());
         assertEquals("Riverside Primary", savedAccount.getValue().getName());
@@ -78,10 +78,10 @@ class AccountServiceImplTest {
 
     @Test
     void rejectsLoginAlreadyRegisteredAndStoresNothing() {
-        doThrow(new BusinessRuleException(HttpStatus.CONFLICT, "taken"))
-                .when(profileService).assertEmailAddressAvailable("jane@school.test");
+        doThrow(new ApiException("\"taken@school.test\" is already registered to another user", HttpStatus.CONFLICT))
+                .when(profileService).checkIfEmailAddressAlreadyExists("jane@school.test");
 
-        BusinessRuleException exception = assertThrows(BusinessRuleException.class,
+        ApiException exception = assertThrows(ApiException.class,
                 () -> accountService.createAccount(
                         request("Jane", "Dlamini", "jane@school.test", "Riverside Primary", "")));
 

@@ -64,7 +64,7 @@ class TeacherControllerTest {
 
     @Test
     void duplicateEmailAddressReturnsConflict() throws Exception {
-        doThrow(new ApiException("Email address is already in use", HttpStatus.CONFLICT))
+        doThrow(new ApiException("\"teacher@school.test\" is already registered to another user", HttpStatus.CONFLICT))
                 .when(teacherService).addTeacher(any());
 
         mockMvc.perform(post("/api/teachers")

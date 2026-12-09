@@ -8,9 +8,6 @@ import ls.co.elearner.grade.dto.GroupResponse;
 import ls.co.elearner.grade.dto.UpdateGradeRequest;
 import ls.co.elearner.grade.mapper.GradeMapper;
 import ls.co.elearner.grade.service.GradeService;
-import ls.co.elearner.learner.dto.BulkAllocateLearnersRequest;
-import ls.co.elearner.learner.dto.BulkAllocateLearnersResponse;
-import ls.co.elearner.learner.service.LearnerService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
@@ -22,11 +19,9 @@ import java.util.List;
 public class GradeController {
 
     private final GradeService gradeService;
-    private final LearnerService learnerService;
 
-    public GradeController(GradeService gradeService, LearnerService learnerService) {
+    public GradeController(GradeService gradeService) {
         this.gradeService = gradeService;
-        this.learnerService = learnerService;
     }
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -84,12 +79,5 @@ public class GradeController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteGroup(@PathVariable Long gradeId, @PathVariable Long groupId) {
         gradeService.deleteGroup(gradeId, groupId);
-    }
-
-    @PostMapping(value = "/{gradeId}/groups/{groupId}/learners/allocate", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public BulkAllocateLearnersResponse allocateLearners(@PathVariable Long gradeId,
-                                                         @PathVariable Long groupId,
-                                                         @Valid @RequestBody BulkAllocateLearnersRequest request) {
-        return learnerService.bulkAllocate(gradeId, groupId, request);
     }
 }
