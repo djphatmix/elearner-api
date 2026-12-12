@@ -98,7 +98,7 @@ public class ApiExceptionHandler {
     @ExceptionHandler(Exception.class)
     ResponseEntity<Map<String, Object>> handleUnexpectedException(Exception unexpectedException) {
         logger.error("Unexpected error", unexpectedException);
-        return buildErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR, "Something went wrong");
+        return buildErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR, "The server could not complete this request. Please try again, and contact support if it keeps happening.");
     }
 
     private static ResponseEntity<Map<String, Object>> buildErrorResponse(HttpStatus httpStatus, String message) {
