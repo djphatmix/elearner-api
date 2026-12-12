@@ -5,7 +5,9 @@ import java.time.LocalTime;
 import java.util.List;
 import ls.co.elearner.account.service.AccountService;
 import ls.co.elearner.auth.security.AuthContext;
+import ls.co.elearner.auth.security.AuthenticatedUser;
 import ls.co.elearner.exception.ApiException;
+import ls.co.elearner.profile.repository.ProfileRepository;
 import ls.co.elearner.term.dto.CreateTermRequest;
 import ls.co.elearner.term.dto.UpdateTermRequest;
 import ls.co.elearner.term.entity.Term;
@@ -23,10 +25,13 @@ public class TermServiceImpl implements TermService {
 
     private final TermRepository termRepository;
     private final AccountService accountService;
+    private final ProfileRepository profileRepository;
 
-    public TermServiceImpl(TermRepository termRepository, AccountService accountService) {
+    public TermServiceImpl(TermRepository termRepository, AccountService accountService,
+            ProfileRepository profileRepository) {
         this.termRepository = termRepository;
         this.accountService = accountService;
+        this.profileRepository = profileRepository;
     }
 
     @Override
@@ -35,7 +40,7 @@ public class TermServiceImpl implements TermService {
         accountService.getAccount(request.accountId());
         LocalDateTime endDateTime = resolveEnd(request.startDate(), request.endDate());
         assertNoOverlap(request.accountId(), request.year(), request.startDate(), endDateTime, null);
-        String createdBy = AuthContext.get().emailAddress();
+        String createdBy = resolveCreatorName(AuthContext.get());
         return termRepository.save(TermMapper.toEntity(request, endDateTime, createdBy));
     }
 
@@ -82,6 +87,13 @@ public class TermServiceImpl implements TermService {
             throw new ApiException("Term does not belong to this account", HttpStatus.FORBIDDEN);
         }
         termRepository.delete(term);
+    }
+
+    private String resolveCreatorName(AuthenticatedUser caller) {
+        return profileRepository.findById(caller.profileId())
+                .map(profile -> (profile.getFirstName() + " " + profile.getLastName()).trim())
+                .filter(name -> !name.isBlank())
+                .orElse(caller.emailAddress());
     }
 
     private LocalDateTime resolveEnd(java.time.LocalDate startDate, java.time.LocalDate endDate) {
