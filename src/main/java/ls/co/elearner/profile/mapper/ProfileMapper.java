@@ -3,16 +3,41 @@ package ls.co.elearner.profile.mapper;
 import ls.co.elearner.account.dto.FirstAdministratorRequest;
 import ls.co.elearner.account.entity.Account;
 import ls.co.elearner.account.enums.AccountStatus;
+import ls.co.elearner.profile.dto.ProfilePageResponse;
+import ls.co.elearner.profile.dto.ProfileResponse;
 import ls.co.elearner.profile.entity.Profile;
 import ls.co.elearner.profile.enums.Role;
 import ls.co.elearner.learner.dto.CreateLearnerRequest;
 import ls.co.elearner.teacher.dto.CreateTeacherRequest;
+import org.springframework.data.domain.Page;
 
 import java.time.Instant;
 
 public final class ProfileMapper {
 
     private ProfileMapper() {
+    }
+
+    public static ProfileResponse toResponse(Profile profile) {
+        return new ProfileResponse(
+                profile.getId(),
+                profile.getAccount() == null ? null : profile.getAccount().getId(),
+                profile.getFirstName(),
+                profile.getLastName(),
+                profile.getContactNumber(),
+                profile.getEmailAddress(),
+                profile.getRole(),
+                profile.getStatus(),
+                profile.getCreatedAt(),
+                profile.getLastLogin());
+    }
+
+    public static ProfilePageResponse toPageResponse(Page<Profile> page) {
+        return new ProfilePageResponse(
+                page.getContent().stream().map(ProfileMapper::toResponse).toList(),
+                page.getTotalElements(),
+                page.getNumber(),
+                page.getSize());
     }
 
     public static Profile toProfile(CreateTeacherRequest createTeacherRequest, Account account) {
@@ -46,6 +71,7 @@ public final class ProfileMapper {
     public static Profile toAdministratorEntity(FirstAdministratorRequest firstAdministratorRequest,
                                                 Account account,
                                                 String normalisedEmailAddress,
+                                                Role role,
                                                 Instant createdAt) {
         Profile profile = new Profile();
         profile.setAccount(account);
@@ -53,7 +79,7 @@ public final class ProfileMapper {
         profile.setLastName(firstAdministratorRequest.lastName());
         profile.setContactNumber(firstAdministratorRequest.contactNumber());
         profile.setEmailAddress(normalisedEmailAddress);
-        profile.setRole(Role.ADMIN);
+        profile.setRole(role);
         profile.setStatus(AccountStatus.ACTIVE);
         profile.setCreatedAt(createdAt);
         profile.setLastLogin(null);

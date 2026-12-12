@@ -1,13 +1,18 @@
 package ls.co.elearner.account.controller;
 
 import ls.co.elearner.account.dto.AccountDetailResponse;
+import ls.co.elearner.auth.security.JwtAuthenticationFilter;
+import ls.co.elearner.auth.security.JwtTokenService;
+import ls.co.elearner.auth.security.SecurityConfig;
 import ls.co.elearner.account.enums.AccountStatus;
 import ls.co.elearner.account.service.AccountService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
@@ -19,6 +24,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(AccountController.class)
+@Import({SecurityConfig.class, JwtAuthenticationFilter.class, JwtTokenService.class})
+@WithMockUser(roles = "SUPER_ADMIN")
 class AccountControllerTest {
 
     private static final String VALID_BODY = """
@@ -37,7 +44,7 @@ class AccountControllerTest {
     @Test
     void createsAccountAndReturnsIt() throws Exception {
         when(accountService.createAccount(any())).thenReturn(new AccountDetailResponse(
-                "1", "Riverside Primary", AccountStatus.ACTIVE));
+                "1", "Riverside Primary", AccountStatus.ACTIVE, null, null));
 
         mockMvc.perform(post("/api/accounts").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
                 .andExpect(status().isCreated())

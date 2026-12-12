@@ -1,12 +1,13 @@
 package ls.co.elearner.term.dto;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 public record TermResponse(
         Long id,
         String name,
         Integer year,
         LocalDate startDate,
-        LocalDate endDate
+        LocalDateTime endDate
 ) {
 }

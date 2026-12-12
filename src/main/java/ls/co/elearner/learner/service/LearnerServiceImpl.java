@@ -2,7 +2,7 @@ package ls.co.elearner.learner.service;
 
 import ls.co.elearner.account.entity.Account;
 
-import static ls.co.elearner.common.util.UpdateUtils.setIfPresent;
+import static ls.co.elearner.util.UpdateUtils.setIfPresent;
 
 import ls.co.elearner.account.service.AccountService;
 import ls.co.elearner.exception.ApiException;

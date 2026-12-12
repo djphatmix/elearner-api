@@ -10,10 +10,13 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface ProfileRepository extends JpaRepository<Profile, Long> {
 
     boolean existsByEmailAddress(String emailAddress);
+
+    Optional<Profile> findByEmailAddressIgnoreCase(String emailAddress);
 
     @Query("SELECT p FROM Profile p WHERE p.account.id = :accountId AND p.role = 'ADMIN' ORDER BY p.createdAt DESC")
     List<Profile> findAdministratorsByAccountId(@Param("accountId") Long accountId);

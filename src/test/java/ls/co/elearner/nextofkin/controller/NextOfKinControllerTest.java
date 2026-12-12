@@ -1,5 +1,8 @@
 package ls.co.elearner.nextofkin.controller;
 
+import ls.co.elearner.auth.security.JwtAuthenticationFilter;
+import ls.co.elearner.auth.security.JwtTokenService;
+import ls.co.elearner.auth.security.SecurityConfig;
 import ls.co.elearner.exception.ApiException;
 import ls.co.elearner.learner.entity.Learner;
 import ls.co.elearner.nextofkin.entity.NextOfKin;
@@ -10,7 +13,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.Collections;
@@ -25,6 +30,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(NextOfKinController.class)
+@Import({SecurityConfig.class, JwtAuthenticationFilter.class, JwtTokenService.class})
+@WithMockUser
 class NextOfKinControllerTest {
 
     private static final String VALID_CREATE_BODY = """

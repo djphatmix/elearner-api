@@ -3,6 +3,9 @@ package ls.co.elearner.account.controller;
 import jakarta.validation.Valid;
 import ls.co.elearner.account.dto.*;
 import ls.co.elearner.account.service.AccountService;
+import ls.co.elearner.auth.security.AuthContext;
+import ls.co.elearner.exception.ApiException;
+import ls.co.elearner.profile.enums.Role;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -37,12 +40,16 @@ public class AccountController {
 
     @GetMapping("/{id}")
     public AccountDetailResponse getAccountDetails(@PathVariable Long id) {
+        var caller = AuthContext.get();
+        if (caller.role() == Role.ADMIN && !id.equals(caller.accountId())) {
+            throw new ApiException("You can only view your own account", HttpStatus.FORBIDDEN);
+        }
         return accountService.getAccountDetails(id);
     }
 
     @PutMapping("/{id}")
-    public AccountDetailResponse updateAccount(@PathVariable Long id,
-                                                @Valid @RequestBody UpdateAccountRequest updateAccountRequest) {
+    public AccountDetailResponse updateAccount(@PathVariable Long id, @Valid @RequestBody UpdateAccountRequest updateAccountRequest) {
         return accountService.updateAccount(id, updateAccountRequest);
     }
+
 }

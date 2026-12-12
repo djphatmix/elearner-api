@@ -9,7 +9,6 @@ import lombok.Setter;
 
 import java.time.Instant;
 
-/** A person who signs in. The email address is the login, stored in lower case. */
 @Getter
 @Setter
 @Entity
@@ -23,8 +22,8 @@ public class Profile {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "account_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY, optional = true)
+    @JoinColumn(name = "account_id")
     private Account account;
 
     @Column(nullable = false, length = 80)

@@ -11,7 +11,6 @@ public record AccountDetailsRequest(
         @NotBlank(message = "School name is required") @Size(max = 120, message = "The school name is too long") String name,
         @NotNull(message = "The school type is required") @JsonProperty("type") AccountType accountType,
         @Size(max = 50, message = "The registration number is too long") String registrationNumber,
-        @Size(max = 120, message = "The principal's name is too long") String principal,
         @Email(message = "Enter a valid school email address") @Size(max = 120, message = "The school email is too long") String emailAddress,
         @Size(max = 40, message = "The phone number is too long") String contactNumber,
         @Size(max = 255, message = "The website is too long") String website,

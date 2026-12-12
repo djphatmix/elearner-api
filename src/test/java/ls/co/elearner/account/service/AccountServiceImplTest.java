@@ -10,6 +10,7 @@ import ls.co.elearner.account.enums.AccountType;
 import ls.co.elearner.account.repository.AccountRepository;
 import ls.co.elearner.exception.ApiException;
 import ls.co.elearner.profile.entity.Profile;
+import ls.co.elearner.profile.enums.Role;
 import ls.co.elearner.profile.repository.ProfileRepository;
 import ls.co.elearner.profile.service.ProfileService;
 import org.junit.jupiter.api.BeforeEach;
@@ -48,7 +49,7 @@ class AccountServiceImplTest {
             return account;
         });
         when(profileService.createProfile(any(Account.class), any(FirstAdministratorRequest.class),
-                any(Instant.class))).thenAnswer(invocation -> {
+                any(Role.class), any(Instant.class))).thenAnswer(invocation -> {
             Profile createdProfile = new Profile();
             ReflectionTestUtils.setField(createdProfile, "id", 2L);
             createdProfile.setAccount(invocation.getArgument(0));
@@ -70,7 +71,7 @@ class AccountServiceImplTest {
 
         verify(profileService).createProfile(
                 savedAccount.getValue(), createAccountRequest.firstAdministratorRequest(),
-                savedAccount.getValue().getCreatedAt());
+                Role.ADMIN, savedAccount.getValue().getCreatedAt());
         assertEquals("1", createdAccount.id());
         assertEquals("Riverside Primary", createdAccount.name());
         assertEquals(AccountStatus.ACTIVE, createdAccount.accountStatus());
@@ -87,12 +88,12 @@ class AccountServiceImplTest {
 
         assertEquals(HttpStatus.CONFLICT, exception.getHttpStatus());
         verify(accountRepository, never()).save(any(Account.class));
-        verify(profileService, never()).createProfile(any(), any(), any());
+        verify(profileService, never()).createProfile(any(), any(), any(), any());
     }
 
     private static CreateAccountRequest request(String firstName, String lastName, String email, String accountName, String accountEmail) {
         return new CreateAccountRequest(
                 new FirstAdministratorRequest(firstName, lastName, "", email),
-                new AccountDetailsRequest(accountName, AccountType.PRIMARY, "", "", accountEmail, "", "", "", "", "", ""));
+                new AccountDetailsRequest(accountName, AccountType.PRIMARY, "", accountEmail, "", "", "", "", "", ""));
     }
 }

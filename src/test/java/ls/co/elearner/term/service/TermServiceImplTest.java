@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import ls.co.elearner.exception.ApiException;
@@ -36,7 +37,8 @@ class TermServiceImplTest {
     void createTerm_savesTermWhenNoOverlap() {
         LocalDate start = LocalDate.of(2025, 1, 15);
         LocalDate end = LocalDate.of(2025, 4, 11);
-        when(termRepository.existsOverlapping(2025, start, end)).thenReturn(false);
+        LocalDateTime endDateTime = end.atTime(23, 59, 59, 999_000_000);
+        when(termRepository.existsOverlapping(2025, start, endDateTime)).thenReturn(false);
         when(termRepository.save(any(Term.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         Term saved = termService.createTerm(new CreateTermRequest("Term 1", 2025, start, end));
@@ -44,15 +46,27 @@ class TermServiceImplTest {
         assertEquals("Term 1", saved.getName());
         assertEquals(2025, saved.getYear());
         assertEquals(start, saved.getStartDate());
-        assertEquals(end, saved.getEndDate());
+        assertEquals(endDateTime, saved.getEndDate());
         verify(termRepository).save(any(Term.class));
+    }
+
+    @Test
+    void createTerm_defaultsEndDateToEndOfStartDayWhenNull() {
+        LocalDate start = LocalDate.of(2025, 1, 15);
+        LocalDateTime endDateTime = start.atTime(23, 59, 59, 999_000_000);
+        when(termRepository.existsOverlapping(2025, start, endDateTime)).thenReturn(false);
+        when(termRepository.save(any(Term.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Term saved = termService.createTerm(new CreateTermRequest("Term 1", 2025, start, null));
+
+        assertEquals(endDateTime, saved.getEndDate());
     }
 
     @Test
     void createTerm_throwsApiExceptionWhenOverlapping() {
         LocalDate start = LocalDate.of(2025, 3, 1);
         LocalDate end = LocalDate.of(2025, 5, 1);
-        when(termRepository.existsOverlapping(2025, start, end)).thenReturn(true);
+        when(termRepository.existsOverlapping(2025, start, end.atTime(23, 59, 59, 999_000_000))).thenReturn(true);
 
         ApiException ex = assertThrows(ApiException.class,
                 () -> termService.createTerm(new CreateTermRequest("Term 2", 2025, start, end)));

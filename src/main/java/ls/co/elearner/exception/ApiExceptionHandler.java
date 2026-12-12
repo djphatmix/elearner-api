@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.validation.FieldError;
@@ -61,6 +62,11 @@ public class ApiExceptionHandler {
     @ExceptionHandler(NoResourceFoundException.class)
     ResponseEntity<Map<String, Object>> handleUnknownAddress() {
         return buildErrorResponse(HttpStatus.NOT_FOUND, "The service does not have that address. Restart the API if it was started before an update.");
+    }
+
+    @ExceptionHandler(BadCredentialsException.class)
+    ResponseEntity<Map<String, Object>> handleBadCredentials(BadCredentialsException badCredentialsException) {
+        return buildErrorResponse(HttpStatus.UNAUTHORIZED, badCredentialsException.getMessage());
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)

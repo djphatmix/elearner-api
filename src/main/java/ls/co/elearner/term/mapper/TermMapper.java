@@ -2,6 +2,7 @@ package ls.co.elearner.term.mapper;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import ls.co.elearner.term.dto.CreateTermRequest;
 import ls.co.elearner.term.dto.TermResponse;
 import ls.co.elearner.term.entity.Term;
@@ -16,11 +17,11 @@ public final class TermMapper {
                 term.getId(), term.getName(), term.getYear(), term.getStartDate(), term.getEndDate());
     }
 
-    public static Term toEntity(CreateTermRequest request) {
-        return toEntity(request.name(), request.year(), request.startDate(), request.endDate());
+    public static Term toEntity(CreateTermRequest request, LocalDateTime endDateTime) {
+        return toEntity(request.name(), request.year(), request.startDate(), endDateTime);
     }
 
-    public static Term toEntity(String name, Integer year, LocalDate startDate, LocalDate endDate) {
+    public static Term toEntity(String name, Integer year, LocalDate startDate, LocalDateTime endDate) {
         Instant now = Instant.now();
         Term term = new Term();
         term.setName(name);

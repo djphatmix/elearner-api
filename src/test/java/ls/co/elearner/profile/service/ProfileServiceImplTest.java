@@ -10,6 +10,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import java.time.Instant;
 
@@ -25,7 +26,7 @@ class ProfileServiceImplTest {
     @BeforeEach
     void setUp() {
         profileRepository = mock(ProfileRepository.class);
-        profileService = new ProfileServiceImpl(profileRepository);
+        profileService = new ProfileServiceImpl(profileRepository, new BCryptPasswordEncoder());
     }
 
     @Test
@@ -34,7 +35,7 @@ class ProfileServiceImplTest {
         Instant createdAt = Instant.now();
         FirstAdministratorRequest request = new FirstAdministratorRequest("Jane", "Dlamini", "", "Jane@School.test");
 
-        profileService.createProfile(account, request, createdAt);
+        profileService.createProfile(account, request, Role.ADMIN, createdAt);
 
         ArgumentCaptor<Profile> savedProfile = ArgumentCaptor.forClass(Profile.class);
         verify(profileRepository).save(savedProfile.capture());

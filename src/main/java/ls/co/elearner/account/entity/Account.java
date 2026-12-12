@@ -49,9 +49,6 @@ public class Account {
     @Column(length = 20)
     private String postalCode;
 
-    @Column(length = 120)
-    private String principal;
-
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private AccountStatus accountStatus;

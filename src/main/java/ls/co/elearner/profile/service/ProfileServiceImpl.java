@@ -5,21 +5,33 @@ import ls.co.elearner.account.entity.Account;
 import ls.co.elearner.account.enums.AccountStatus;
 import ls.co.elearner.exception.ApiException;
 import ls.co.elearner.profile.entity.Profile;
+import ls.co.elearner.profile.enums.Role;
 import ls.co.elearner.profile.mapper.ProfileMapper;
 import ls.co.elearner.profile.repository.ProfileRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.security.SecureRandom;
 import java.time.Instant;
 
 @Service
 public class ProfileServiceImpl implements ProfileService {
 
-    private final ProfileRepository profileRepository;
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+    private static final String TEMPORARY_PASSWORD_CHARACTERS =
+            "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
+    private static final int TEMPORARY_PASSWORD_LENGTH = 12;
 
-    public ProfileServiceImpl(ProfileRepository profileRepository) {
+    private final ProfileRepository profileRepository;
+    private final PasswordEncoder passwordEncoder;
+
+    public ProfileServiceImpl(ProfileRepository profileRepository, PasswordEncoder passwordEncoder) {
         this.profileRepository = profileRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Override
@@ -44,21 +56,57 @@ public class ProfileServiceImpl implements ProfileService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Profile getProfile(Long profileId) {
+        return profileRepository.findById(profileId)
+                .orElseThrow(() -> new ApiException("Profile with id " + profileId + " not found", HttpStatus.NOT_FOUND));
+    }
+
+    @Override
     @Transactional
-    public Profile createProfile(Account account, FirstAdministratorRequest firstAdministratorRequest, Instant createdAt) {
+    public Profile updateProfileStatus(Long profileId, AccountStatus status) {
+        Profile profile = getProfile(profileId);
+        profile.setStatus(status);
+        return profileRepository.save(profile);
+    }
+
+    @Override
+    @Transactional
+    public void deleteProfileById(Long profileId) {
+        profileRepository.delete(getProfile(profileId));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<Profile> getProfilesByAccountAndRole(Long accountId, Role role, Pageable pageable) {
+        return profileRepository.findByAccountIdAndRole(accountId, role, pageable);
+    }
+
+    @Override
+    @Transactional
+    public Profile createProfile(Account account, FirstAdministratorRequest firstAdministratorRequest, Role role, Instant createdAt) {
         String normalisedEmailAddress = normaliseEmailAddress(firstAdministratorRequest.emailAddress());
         Profile administratorProfile = ProfileMapper.toAdministratorEntity(
-                firstAdministratorRequest, account, normalisedEmailAddress, createdAt);
+                firstAdministratorRequest, account, normalisedEmailAddress, role, createdAt);
         return profileRepository.save(administratorProfile);
     }
 
     @Override
     @Transactional
-    public void setStartingPassword(Profile profile) {
-        // Set the profile to ACTIVE with an initial password hash
+    public String generateTemporaryPassword(Profile profile) {
+        String temporaryPassword = randomPassword();
+        profile.setPasswordHash(passwordEncoder.encode(temporaryPassword));
         profile.setStatus(AccountStatus.ACTIVE);
-        // The password hash is handled by the password encoder
         profileRepository.save(profile);
+        return temporaryPassword;
+    }
+
+    private static String randomPassword() {
+        StringBuilder password = new StringBuilder(TEMPORARY_PASSWORD_LENGTH);
+        for (int i = 0; i < TEMPORARY_PASSWORD_LENGTH; i++) {
+            password.append(TEMPORARY_PASSWORD_CHARACTERS.charAt(SECURE_RANDOM.nextInt(TEMPORARY_PASSWORD_CHARACTERS.length())));
+        }
+        return password.toString();
     }
 
     private static String normaliseEmailAddress(String emailAddress) {

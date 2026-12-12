@@ -1,4 +1,4 @@
-package ls.co.elearner.common.util;
+package ls.co.elearner.util;
 
 import java.util.function.Consumer;
 

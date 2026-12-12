@@ -1,0 +1,81 @@
+package ls.co.elearner.profile.controller;
+
+import jakarta.validation.Valid;
+import ls.co.elearner.account.dto.FirstAdministratorRequest;
+import ls.co.elearner.account.entity.Account;
+import ls.co.elearner.account.service.AccountService;
+import ls.co.elearner.profile.dto.CreateProfileRequest;
+import ls.co.elearner.profile.dto.ProfilePageResponse;
+import ls.co.elearner.profile.dto.ProfileResponse;
+import ls.co.elearner.profile.dto.UpdateProfileStatusRequest;
+import ls.co.elearner.profile.entity.Profile;
+import ls.co.elearner.profile.enums.Role;
+import ls.co.elearner.profile.mapper.ProfileMapper;
+import ls.co.elearner.profile.service.ProfileService;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.net.URI;
+import java.time.Instant;
+
+@RestController
+@RequestMapping("/api/profiles")
+public class ProfileController {
+
+    private final AccountService accountService;
+    private final ProfileService profileService;
+
+    public ProfileController(AccountService accountService, ProfileService profileService) {
+        this.accountService = accountService;
+        this.profileService = profileService;
+    }
+
+    @PostMapping
+    public ResponseEntity<Void> createProfile(@Valid @RequestBody CreateProfileRequest request) {
+        profileService.checkIfEmailAddressAlreadyExists(request.emailAddress());
+        Account account = accountService.getAccount(request.accountId());
+
+        FirstAdministratorRequest administrator = new FirstAdministratorRequest(
+                request.firstName(),
+                request.lastName(),
+                request.contactNumber(),
+                request.emailAddress());
+        Profile profile = profileService.createProfile(account, administrator, request.role(), Instant.now());
+
+        return ResponseEntity.created(URI.create("/api/profiles/" + profile.getId())).build();
+    }
+
+    @GetMapping
+    public ProfilePageResponse getProfiles(
+            @RequestParam Long accountId,
+            @RequestParam(defaultValue = "ADMIN") Role role,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        var pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        return ProfileMapper.toPageResponse(
+                profileService.getProfilesByAccountAndRole(accountId, role, pageable));
+    }
+
+    @PutMapping("/{id}/status")
+    public ProfileResponse updateStatus(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateProfileStatusRequest request) {
+        return ProfileMapper.toResponse(profileService.updateProfileStatus(id, request.status()));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteProfile(@PathVariable Long id) {
+        profileService.deleteProfileById(id);
+        return ResponseEntity.noContent().build();
+    }
+}

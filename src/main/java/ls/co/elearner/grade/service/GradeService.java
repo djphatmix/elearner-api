@@ -24,7 +24,7 @@ public interface GradeService {
 
     Group addGroup(Long gradeId, CreateGroupRequest request);
 
-    Group renameGroup(Long gradeId, Long groupId, CreateGroupRequest request);
+    Group updateGroup(Long gradeId, Long groupId, CreateGroupRequest request);
 
     void deleteGroup(Long gradeId, Long groupId);
 

@@ -1,5 +1,8 @@
 package ls.co.elearner.term.controller;
 
+import ls.co.elearner.auth.security.JwtAuthenticationFilter;
+import ls.co.elearner.auth.security.JwtTokenService;
+import ls.co.elearner.auth.security.SecurityConfig;
 import ls.co.elearner.exception.ApiException;
 import ls.co.elearner.term.entity.Term;
 import ls.co.elearner.term.service.TermService;
@@ -7,10 +10,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
 
@@ -26,6 +32,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(TermController.class)
+@Import({SecurityConfig.class, JwtAuthenticationFilter.class, JwtTokenService.class})
+@WithMockUser
 class TermControllerTest {
 
     private static final String VALID_CREATE_BODY = """
@@ -40,7 +48,7 @@ class TermControllerTest {
 
     @Test
     void createTermReturnsCreated() throws Exception {
-        Term term = buildTerm(1L, "Term 1", 2025, LocalDate.of(2025, 1, 15), LocalDate.of(2025, 4, 10));
+        Term term = buildTerm(1L, "Term 1", 2025, LocalDate.of(2025, 1, 15), LocalDate.of(2025, 4, 10).atTime(23, 59, 59, 999_000_000));
         when(termService.createTerm(any())).thenReturn(term);
 
         mockMvc.perform(post("/api/terms")
@@ -90,7 +98,7 @@ class TermControllerTest {
 
     @Test
     void listTermsFiltersByYear() throws Exception {
-        Term term = buildTerm(1L, "Term 1", 2025, LocalDate.of(2025, 1, 15), LocalDate.of(2025, 4, 10));
+        Term term = buildTerm(1L, "Term 1", 2025, LocalDate.of(2025, 1, 15), LocalDate.of(2025, 4, 10).atTime(23, 59, 59, 999_000_000));
         when(termService.listTerms(eq(2025))).thenReturn(List.of(term));
 
         mockMvc.perform(get("/api/terms").param("year", "2025"))
@@ -101,14 +109,14 @@ class TermControllerTest {
 
     @Test
     void getTermReturnsOk() throws Exception {
-        Term term = buildTerm(1L, "Term 1", 2025, LocalDate.of(2025, 1, 15), LocalDate.of(2025, 4, 10));
+        Term term = buildTerm(1L, "Term 1", 2025, LocalDate.of(2025, 1, 15), LocalDate.of(2025, 4, 10).atTime(23, 59, 59, 999_000_000));
         when(termService.getTerm(1L)).thenReturn(term);
 
         mockMvc.perform(get("/api/terms/1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.startDate").value("2025-01-15"))
-                .andExpect(jsonPath("$.endDate").value("2025-04-10"));
+                .andExpect(jsonPath("$.endDate").value("2025-04-10T23:59:59.999"));
     }
 
     @Test
@@ -120,7 +128,7 @@ class TermControllerTest {
                 .andExpect(status().isNotFound());
     }
 
-    private static Term buildTerm(Long id, String name, Integer year, LocalDate startDate, LocalDate endDate) {
+    private static Term buildTerm(Long id, String name, Integer year, LocalDate startDate, LocalDateTime endDate) {
         Term term = new Term();
         term.setId(id);
         term.setName(name);

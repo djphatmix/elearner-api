@@ -108,7 +108,7 @@ public class GradeServiceImpl implements GradeService {
 
     @Override
     @Transactional
-    public Group renameGroup(Long gradeId, Long groupId, CreateGroupRequest request) {
+    public Group updateGroup(Long gradeId, Long groupId, CreateGroupRequest request) {
         Group group = findGroup(gradeId, groupId);
         String name = request.name();
         if (!name.equals(group.getName())) {

@@ -2,11 +2,17 @@ package ls.co.elearner.profile.service;
 
 import ls.co.elearner.account.dto.FirstAdministratorRequest;
 import ls.co.elearner.account.entity.Account;
+import ls.co.elearner.account.enums.AccountStatus;
 import ls.co.elearner.profile.entity.Profile;
+import ls.co.elearner.profile.enums.Role;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 import java.time.Instant;
 
 public interface ProfileService {
+
+    Page<Profile> getProfilesByAccountAndRole(Long accountId, Role role, Pageable pageable);
 
     void checkIfEmailAddressAlreadyExists(String emailAddress);
 
@@ -14,8 +20,13 @@ public interface ProfileService {
 
     void deleteProfile(Profile profile);
 
-    Profile createProfile(Account account, FirstAdministratorRequest firstAdministratorRequest, Instant createdAt);
+    Profile getProfile(Long profileId);
 
-    /** Sets a starting password for a profile. */
-    void setStartingPassword(Profile profile);
+    Profile updateProfileStatus(Long profileId, AccountStatus status);
+
+    void deleteProfileById(Long profileId);
+
+    Profile createProfile(Account account, FirstAdministratorRequest firstAdministratorRequest, Role role, Instant createdAt);
+
+    String generateTemporaryPassword(Profile profile);
 }

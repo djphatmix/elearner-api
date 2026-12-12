@@ -9,6 +9,6 @@ public record CreateTermRequest(
         @NotBlank @Size(max = 80) String name,
         @NotNull Integer year,
         @NotNull LocalDate startDate,
-        @NotNull LocalDate endDate
+        LocalDate endDate
 ) {
 }

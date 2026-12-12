@@ -43,8 +43,7 @@ public class GradeController {
     }
 
     @PutMapping("/{id}")
-    public GradeResponse updateGrade(@PathVariable Long id,
-                                     @Valid @RequestBody UpdateGradeRequest request) {
+    public GradeResponse updateGrade(@PathVariable Long id, @Valid @RequestBody UpdateGradeRequest request) {
         return GradeMapper.toGradeResponse(gradeService.updateGrade(id, request));
     }
 
@@ -56,8 +55,7 @@ public class GradeController {
 
     @PostMapping(value = "/{gradeId}/groups", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    public GroupResponse addGroup(@PathVariable Long gradeId,
-                                  @Valid @RequestBody CreateGroupRequest request) {
+    public GroupResponse addGroup(@PathVariable Long gradeId, @Valid @RequestBody CreateGroupRequest request) {
         return GradeMapper.toGroupResponse(gradeService.addGroup(gradeId, request));
     }
 
@@ -69,10 +67,10 @@ public class GradeController {
     }
 
     @PutMapping("/{gradeId}/groups/{groupId}")
-    public GroupResponse renameGroup(@PathVariable Long gradeId,
+    public GroupResponse updateGroup(@PathVariable Long gradeId,
                                      @PathVariable Long groupId,
                                      @Valid @RequestBody CreateGroupRequest request) {
-        return GradeMapper.toGroupResponse(gradeService.renameGroup(gradeId, groupId, request));
+        return GradeMapper.toGroupResponse(gradeService.updateGroup(gradeId, groupId, request));
     }
 
     @DeleteMapping("/{gradeId}/groups/{groupId}")

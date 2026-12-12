@@ -7,6 +7,7 @@ import ls.co.elearner.account.mapper.AccountMapper;
 import ls.co.elearner.account.repository.AccountRepository;
 import ls.co.elearner.exception.ApiException;
 import ls.co.elearner.profile.entity.Profile;
+import ls.co.elearner.profile.enums.Role;
 import ls.co.elearner.profile.repository.ProfileRepository;
 import ls.co.elearner.profile.service.ProfileService;
 import org.springframework.data.domain.Page;
@@ -40,9 +41,9 @@ public class AccountServiceImpl implements AccountService {
 
         Account account = AccountMapper.toEntity(createAccountRequest.accountDetailsRequest(), Instant.now());
         account = accountRepository.save(account);
-        profileService.createProfile(account, firstAdministratorRequest, account.getCreatedAt());
+        Profile administrator = profileService.createProfile(account, firstAdministratorRequest, Role.ADMIN, account.getCreatedAt());
 
-        return AccountMapper.toAccountDetailResponse(account);
+        return AccountMapper.toAccountDetailResponse(account, administrator);
     }
 
     @Override
@@ -56,7 +57,8 @@ public class AccountServiceImpl implements AccountService {
         }
 
         List<AccountListItemResponse> accounts = page.getContent().stream()
-                .map(AccountMapper::toAccountListItemResponse)
+                .map(account -> AccountMapper.toAccountListItemResponse(
+                        account, findFirstAdministrator(account.getId())))
                 .toList();
 
         return new AccountResponse(
@@ -80,7 +82,12 @@ public class AccountServiceImpl implements AccountService {
         Account account = accountRepository.findById(accountId)
                 .orElseThrow(() -> new ApiException("Account not found", HttpStatus.NOT_FOUND));
 
-        return AccountMapper.toAccountDetailResponse(account);
+        return AccountMapper.toAccountDetailResponse(account, findFirstAdministrator(accountId));
+    }
+
+    private Profile findFirstAdministrator(Long accountId) {
+        List<Profile> administrators = profileRepository.findAdministratorsByAccountId(accountId);
+        return administrators.isEmpty() ? null : administrators.get(0);
     }
 
     @Override
@@ -116,7 +123,35 @@ public class AccountServiceImpl implements AccountService {
             }
         }
 
-        return AccountMapper.toAccountDetailResponse(account);
+        // Persist the account holder's details only when they have changed
+        Profile holder = administrators.isEmpty() ? null : administrators.get(0);
+        if (holder != null) {
+            boolean changed = false;
+            if (!updateAccountRequest.firstName().equals(holder.getFirstName())) {
+                holder.setFirstName(updateAccountRequest.firstName());
+                changed = true;
+            }
+            if (!updateAccountRequest.lastName().equals(holder.getLastName())) {
+                holder.setLastName(updateAccountRequest.lastName());
+                changed = true;
+            }
+            if (updateAccountRequest.holderContactNumber() != null
+                    && !updateAccountRequest.holderContactNumber().equals(holder.getContactNumber())) {
+                holder.setContactNumber(updateAccountRequest.holderContactNumber());
+                changed = true;
+            }
+            String newHolderEmail = updateAccountRequest.holderEmailAddress();
+            if (newHolderEmail != null && !newHolderEmail.equalsIgnoreCase(holder.getEmailAddress())) {
+                profileService.checkIfEmailAddressAlreadyExists(newHolderEmail.toLowerCase());
+                holder.setEmailAddress(newHolderEmail.toLowerCase());
+                changed = true;
+            }
+            if (changed) {
+                profileRepository.save(holder);
+            }
+        }
+
+        return AccountMapper.toAccountDetailResponse(account, findFirstAdministrator(accountId));
     }
 }
 

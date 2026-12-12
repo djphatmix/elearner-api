@@ -1,12 +1,17 @@
 package ls.co.elearner.teacher.controller;
 
+import ls.co.elearner.auth.security.JwtAuthenticationFilter;
+import ls.co.elearner.auth.security.JwtTokenService;
+import ls.co.elearner.auth.security.SecurityConfig;
 import ls.co.elearner.exception.ApiException;
 import ls.co.elearner.teacher.service.TeacherService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -17,6 +22,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(TeacherController.class)
+@Import({SecurityConfig.class, JwtAuthenticationFilter.class, JwtTokenService.class})
+@WithMockUser
 class TeacherControllerTest {
 
     private static final String VALID_CREATE_BODY = """
