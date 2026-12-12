@@ -42,4 +42,7 @@ public class Term {
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
+
+    @Column(name = "created_by", nullable = false)
+    private String createdBy;
 }

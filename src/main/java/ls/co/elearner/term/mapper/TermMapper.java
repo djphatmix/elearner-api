@@ -15,15 +15,16 @@ public final class TermMapper {
     public static TermResponse toResponse(Term term) {
         return new TermResponse(
                 term.getId(), term.getAccountId(), term.getName(), term.getYear(),
-                term.getStartDate(), term.getEndDate());
+                term.getStartDate(), term.getEndDate(), term.getCreatedAt(), term.getCreatedBy());
     }
 
-    public static Term toEntity(CreateTermRequest request, LocalDateTime endDateTime) {
-        return toEntity(request.accountId(), request.name(), request.year(), request.startDate(), endDateTime);
+    public static Term toEntity(CreateTermRequest request, LocalDateTime endDateTime, String createdBy) {
+        return toEntity(request.accountId(), request.name(), request.year(), request.startDate(), endDateTime,
+                createdBy);
     }
 
     public static Term toEntity(Long accountId, String name, Integer year, LocalDate startDate,
-                                LocalDateTime endDate) {
+                                LocalDateTime endDate, String createdBy) {
         Instant now = Instant.now();
         Term term = new Term();
         term.setAccountId(accountId);
@@ -33,6 +34,7 @@ public final class TermMapper {
         term.setEndDate(endDate);
         term.setCreatedAt(now);
         term.setUpdatedAt(now);
+        term.setCreatedBy(createdBy);
         return term;
     }
 }

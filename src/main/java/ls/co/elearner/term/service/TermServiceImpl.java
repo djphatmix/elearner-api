@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 import ls.co.elearner.account.service.AccountService;
+import ls.co.elearner.auth.security.AuthContext;
 import ls.co.elearner.exception.ApiException;
 import ls.co.elearner.term.dto.CreateTermRequest;
 import ls.co.elearner.term.dto.UpdateTermRequest;
@@ -34,7 +35,8 @@ public class TermServiceImpl implements TermService {
         accountService.getAccount(request.accountId());
         LocalDateTime endDateTime = resolveEnd(request.startDate(), request.endDate());
         assertNoOverlap(request.accountId(), request.year(), request.startDate(), endDateTime, null);
-        return termRepository.save(TermMapper.toEntity(request, endDateTime));
+        String createdBy = AuthContext.get().emailAddress();
+        return termRepository.save(TermMapper.toEntity(request, endDateTime, createdBy));
     }
 
     @Override

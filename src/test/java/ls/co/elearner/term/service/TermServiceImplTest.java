@@ -13,11 +13,16 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import ls.co.elearner.account.service.AccountService;
+import ls.co.elearner.auth.security.AuthContext;
+import ls.co.elearner.auth.security.AuthenticatedUser;
 import ls.co.elearner.exception.ApiException;
+import ls.co.elearner.profile.enums.Role;
 import ls.co.elearner.term.dto.CreateTermRequest;
 import ls.co.elearner.term.dto.UpdateTermRequest;
 import ls.co.elearner.term.entity.Term;
 import ls.co.elearner.term.repository.TermRepository;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -37,6 +42,16 @@ class TermServiceImplTest {
 
     @InjectMocks
     private TermServiceImpl termService;
+
+    @BeforeEach
+    void setCaller() {
+        AuthContext.set(new AuthenticatedUser(1L, 4L, "admin@test", Role.ADMIN));
+    }
+
+    @AfterEach
+    void clearCaller() {
+        AuthContext.clear();
+    }
 
     @Test
     void createTerm_savesTermWhenNoOverlap() {

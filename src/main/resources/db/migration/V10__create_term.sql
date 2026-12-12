@@ -7,6 +7,7 @@ CREATE TABLE term (
     end_date    TIMESTAMP(6) NOT NULL,
     created_at  TIMESTAMP(6) WITH TIME ZONE NOT NULL,
     updated_at  TIMESTAMP(6) WITH TIME ZONE NOT NULL,
+    created_by  VARCHAR(255) NOT NULL,
     CONSTRAINT ck_term_dates CHECK (end_date >= start_date),
     CONSTRAINT fk_term_account FOREIGN KEY (account_id) REFERENCES account (id)
 );
