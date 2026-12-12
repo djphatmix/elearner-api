@@ -14,16 +14,19 @@ public final class TermMapper {
 
     public static TermResponse toResponse(Term term) {
         return new TermResponse(
-                term.getId(), term.getName(), term.getYear(), term.getStartDate(), term.getEndDate());
+                term.getId(), term.getAccountId(), term.getName(), term.getYear(),
+                term.getStartDate(), term.getEndDate());
     }
 
     public static Term toEntity(CreateTermRequest request, LocalDateTime endDateTime) {
-        return toEntity(request.name(), request.year(), request.startDate(), endDateTime);
+        return toEntity(request.accountId(), request.name(), request.year(), request.startDate(), endDateTime);
     }
 
-    public static Term toEntity(String name, Integer year, LocalDate startDate, LocalDateTime endDate) {
+    public static Term toEntity(Long accountId, String name, Integer year, LocalDate startDate,
+                                LocalDateTime endDate) {
         Instant now = Instant.now();
         Term term = new Term();
+        term.setAccountId(accountId);
         term.setName(name);
         term.setYear(year);
         term.setStartDate(startDate);

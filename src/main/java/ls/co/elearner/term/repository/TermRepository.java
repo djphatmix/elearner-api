@@ -11,10 +11,16 @@ import org.springframework.data.repository.query.Param;
 
 public interface TermRepository extends JpaRepository<Term, Long> {
 
-    List<Term> findByYear(Integer year, Sort sort);
+    List<Term> findByAccountId(Long accountId, Sort sort);
 
-    @Query("select count(t) > 0 from Term t where t.year = :year and t.startDate < :endDate and :startDate < t.endDate")
-    boolean existsOverlapping(@Param("year") Integer year,
+    List<Term> findByAccountIdAndYear(Long accountId, Integer year, Sort sort);
+
+    @Query("select count(t) > 0 from Term t where t.accountId = :accountId and t.year = :year "
+            + "and t.startDate < :endDate and :startDate < t.endDate "
+            + "and (:excludeId is null or t.id <> :excludeId)")
+    boolean existsOverlapping(@Param("accountId") Long accountId,
+                              @Param("year") Integer year,
                               @Param("startDate") LocalDate startDate,
-                              @Param("endDate") LocalDateTime endDate);
+                              @Param("endDate") LocalDateTime endDate,
+                              @Param("excludeId") Long excludeId);
 }

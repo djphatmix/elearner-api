@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 
 public record CreateTermRequest(
+        @NotNull Long accountId,
         @NotBlank @Size(max = 80) String name,
         @NotNull Integer year,
         @NotNull LocalDate startDate,

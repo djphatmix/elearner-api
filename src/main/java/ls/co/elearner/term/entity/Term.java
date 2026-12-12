@@ -22,7 +22,10 @@ public class Term {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "name", nullable = false, length = 50)
+    @Column(name = "account_id", nullable = false)
+    private Long accountId;
+
+    @Column(name = "name", nullable = false, length = 80)
     private String name;
 
     @Column(name = "year", nullable = false)

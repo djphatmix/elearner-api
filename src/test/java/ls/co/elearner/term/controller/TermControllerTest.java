@@ -26,18 +26,24 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(TermController.class)
 @Import({SecurityConfig.class, JwtAuthenticationFilter.class, JwtTokenService.class})
-@WithMockUser
+@WithMockUser(roles = "ADMIN")
 class TermControllerTest {
 
     private static final String VALID_CREATE_BODY = """
-            {"name":"Term 1","year":2025,"startDate":"2025-01-15","endDate":"2025-04-10"}
+            {"accountId":4,"name":"Term 1","year":2025,"startDate":"2025-01-15","endDate":"2025-04-10"}
+            """;
+
+    private static final String VALID_UPDATE_BODY = """
+            {"accountId":4,"name":"Term 1 Updated","year":2025,"startDate":"2025-01-15","endDate":"2025-04-10"}
             """;
 
     @Autowired
@@ -88,23 +94,82 @@ class TermControllerTest {
     }
 
     @Test
-    void listTermsReturnsAllWhenYearNotProvided() throws Exception {
-        when(termService.listTerms(null)).thenReturn(Collections.emptyList());
-
+    void listTermsRequiresAccountId() throws Exception {
         mockMvc.perform(get("/api/terms"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void listTermsReturnsAllWhenYearNotProvided() throws Exception {
+        when(termService.listTerms(eq(4L), eq(null))).thenReturn(Collections.emptyList());
+
+        mockMvc.perform(get("/api/terms").param("accountId", "4"))
                 .andExpect(status().isOk());
-        verify(termService).listTerms(null);
+        verify(termService).listTerms(4L, null);
     }
 
     @Test
     void listTermsFiltersByYear() throws Exception {
         Term term = buildTerm(1L, "Term 1", 2025, LocalDate.of(2025, 1, 15), LocalDate.of(2025, 4, 10).atTime(23, 59, 59, 999_000_000));
-        when(termService.listTerms(eq(2025))).thenReturn(List.of(term));
+        when(termService.listTerms(eq(4L), eq(2025))).thenReturn(List.of(term));
 
-        mockMvc.perform(get("/api/terms").param("year", "2025"))
+        mockMvc.perform(get("/api/terms").param("accountId", "4").param("year", "2025"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].name").value("Term 1"))
                 .andExpect(jsonPath("$[0].year").value(2025));
+    }
+
+    @Test
+    void updateTermReturnsOk() throws Exception {
+        Term term = buildTerm(1L, "Term 1 Updated", 2025, LocalDate.of(2025, 1, 15), LocalDate.of(2025, 4, 10).atTime(23, 59, 59, 999_000_000));
+        when(termService.updateTerm(eq(1L), any())).thenReturn(term);
+
+        mockMvc.perform(put("/api/terms/1")
+                        .contentType("application/json")
+                        .content(VALID_UPDATE_BODY))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Term 1 Updated"));
+    }
+
+    @Test
+    void updateTermRejectsBlankName() throws Exception {
+        mockMvc.perform(put("/api/terms/1")
+                        .contentType("application/json")
+                        .content(VALID_UPDATE_BODY.replace("Term 1 Updated", " ")))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void updateTermReturnsForbiddenForOtherAccount() throws Exception {
+        doThrow(new ApiException("You can only modify your own terms", HttpStatus.FORBIDDEN))
+                .when(termService).updateTerm(eq(1L), any());
+
+        mockMvc.perform(put("/api/terms/1")
+                        .contentType("application/json")
+                        .content(VALID_UPDATE_BODY))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void deleteTermReturnsNoContent() throws Exception {
+        mockMvc.perform(delete("/api/terms/1").param("accountId", "4"))
+                .andExpect(status().isNoContent());
+        verify(termService).deleteTerm(1L, 4L);
+    }
+
+    @Test
+    void deleteTermRequiresAccountId() throws Exception {
+        mockMvc.perform(delete("/api/terms/1"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void deleteTermReturnsForbiddenForOtherAccount() throws Exception {
+        doThrow(new ApiException("You can only modify your own terms", HttpStatus.FORBIDDEN))
+                .when(termService).deleteTerm(eq(1L), eq(9L));
+
+        mockMvc.perform(delete("/api/terms/1").param("accountId", "9"))
+                .andExpect(status().isForbidden());
     }
 
     @Test

@@ -12,8 +12,10 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import ls.co.elearner.account.service.AccountService;
 import ls.co.elearner.exception.ApiException;
 import ls.co.elearner.term.dto.CreateTermRequest;
+import ls.co.elearner.term.dto.UpdateTermRequest;
 import ls.co.elearner.term.entity.Term;
 import ls.co.elearner.term.repository.TermRepository;
 import org.junit.jupiter.api.Test;
@@ -30,6 +32,9 @@ class TermServiceImplTest {
     @Mock
     private TermRepository termRepository;
 
+    @Mock
+    private AccountService accountService;
+
     @InjectMocks
     private TermServiceImpl termService;
 
@@ -38,15 +43,17 @@ class TermServiceImplTest {
         LocalDate start = LocalDate.of(2025, 1, 15);
         LocalDate end = LocalDate.of(2025, 4, 11);
         LocalDateTime endDateTime = end.atTime(23, 59, 59, 999_000_000);
-        when(termRepository.existsOverlapping(2025, start, endDateTime)).thenReturn(false);
+        when(termRepository.existsOverlapping(4L, 2025, start, endDateTime, null)).thenReturn(false);
         when(termRepository.save(any(Term.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        Term saved = termService.createTerm(new CreateTermRequest("Term 1", 2025, start, end));
+        Term saved = termService.createTerm(new CreateTermRequest(4L, "Term 1", 2025, start, end));
 
         assertEquals("Term 1", saved.getName());
         assertEquals(2025, saved.getYear());
+        assertEquals(4L, saved.getAccountId());
         assertEquals(start, saved.getStartDate());
         assertEquals(endDateTime, saved.getEndDate());
+        verify(accountService).getAccount(4L);
         verify(termRepository).save(any(Term.class));
     }
 
@@ -54,10 +61,10 @@ class TermServiceImplTest {
     void createTerm_defaultsEndDateToEndOfStartDayWhenNull() {
         LocalDate start = LocalDate.of(2025, 1, 15);
         LocalDateTime endDateTime = start.atTime(23, 59, 59, 999_000_000);
-        when(termRepository.existsOverlapping(2025, start, endDateTime)).thenReturn(false);
+        when(termRepository.existsOverlapping(4L, 2025, start, endDateTime, null)).thenReturn(false);
         when(termRepository.save(any(Term.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        Term saved = termService.createTerm(new CreateTermRequest("Term 1", 2025, start, null));
+        Term saved = termService.createTerm(new CreateTermRequest(4L, "Term 1", 2025, start, null));
 
         assertEquals(endDateTime, saved.getEndDate());
     }
@@ -66,10 +73,11 @@ class TermServiceImplTest {
     void createTerm_throwsApiExceptionWhenOverlapping() {
         LocalDate start = LocalDate.of(2025, 3, 1);
         LocalDate end = LocalDate.of(2025, 5, 1);
-        when(termRepository.existsOverlapping(2025, start, end.atTime(23, 59, 59, 999_000_000))).thenReturn(true);
+        when(termRepository.existsOverlapping(4L, 2025, start, end.atTime(23, 59, 59, 999_000_000), null))
+                .thenReturn(true);
 
         ApiException ex = assertThrows(ApiException.class,
-                () -> termService.createTerm(new CreateTermRequest("Term 2", 2025, start, end)));
+                () -> termService.createTerm(new CreateTermRequest(4L, "Term 2", 2025, start, end)));
         assertEquals(HttpStatus.CONFLICT, ex.getHttpStatus());
         verify(termRepository, never()).save(any(Term.class));
     }
@@ -80,9 +88,63 @@ class TermServiceImplTest {
         LocalDate end = LocalDate.of(2025, 1, 15);
 
         ApiException ex = assertThrows(ApiException.class,
-                () -> termService.createTerm(new CreateTermRequest("Term 1", 2025, start, end)));
+                () -> termService.createTerm(new CreateTermRequest(4L, "Term 1", 2025, start, end)));
         assertEquals(HttpStatus.BAD_REQUEST, ex.getHttpStatus());
         verify(termRepository, never()).save(any(Term.class));
+    }
+
+    @Test
+    void updateTerm_updatesFieldsWhenOwnedByAccount() {
+        LocalDate start = LocalDate.of(2025, 1, 15);
+        LocalDate end = LocalDate.of(2025, 4, 11);
+        LocalDateTime endDateTime = end.atTime(23, 59, 59, 999_000_000);
+        Term existing = new Term();
+        existing.setId(1L);
+        existing.setAccountId(4L);
+        existing.setName("Old");
+        when(termRepository.findById(1L)).thenReturn(Optional.of(existing));
+        when(termRepository.existsOverlapping(4L, 2025, start, endDateTime, 1L)).thenReturn(false);
+
+        Term updated = termService.updateTerm(1L, new UpdateTermRequest(4L, "New", 2025, start, end));
+
+        assertEquals("New", updated.getName());
+        assertEquals(endDateTime, updated.getEndDate());
+    }
+
+    @Test
+    void updateTerm_forbiddenWhenTermBelongsToAnotherAccount() {
+        Term existing = new Term();
+        existing.setId(1L);
+        existing.setAccountId(7L);
+        when(termRepository.findById(1L)).thenReturn(Optional.of(existing));
+
+        ApiException ex = assertThrows(ApiException.class, () -> termService.updateTerm(1L,
+                new UpdateTermRequest(4L, "New", 2025, LocalDate.of(2025, 1, 15), null)));
+        assertEquals(HttpStatus.FORBIDDEN, ex.getHttpStatus());
+    }
+
+    @Test
+    void deleteTerm_deletesWhenOwnedByAccount() {
+        Term existing = new Term();
+        existing.setId(1L);
+        existing.setAccountId(4L);
+        when(termRepository.findById(1L)).thenReturn(Optional.of(existing));
+
+        termService.deleteTerm(1L, 4L);
+
+        verify(termRepository).delete(existing);
+    }
+
+    @Test
+    void deleteTerm_forbiddenWhenTermBelongsToAnotherAccount() {
+        Term existing = new Term();
+        existing.setId(1L);
+        existing.setAccountId(7L);
+        when(termRepository.findById(1L)).thenReturn(Optional.of(existing));
+
+        ApiException ex = assertThrows(ApiException.class, () -> termService.deleteTerm(1L, 4L));
+        assertEquals(HttpStatus.FORBIDDEN, ex.getHttpStatus());
+        verify(termRepository, never()).delete(any(Term.class));
     }
 
     @Test
@@ -103,16 +165,17 @@ class TermServiceImplTest {
     }
 
     @Test
-    void listTerms_returnsAllTermsWhenNoYearGiven() {
-        when(termRepository.findAll(any(Sort.class))).thenReturn(List.of(new Term(), new Term()));
+    void listTerms_returnsAccountTermsWhenNoYearGiven() {
+        when(termRepository.findByAccountId(eq(4L), any(Sort.class))).thenReturn(List.of(new Term(), new Term()));
 
-        assertEquals(2, termService.listTerms(null).size());
+        assertEquals(2, termService.listTerms(4L, null).size());
     }
 
     @Test
-    void listTerms_filtersByYearWhenGiven() {
-        when(termRepository.findByYear(eq(2026), any(Sort.class))).thenReturn(List.of(new Term()));
+    void listTerms_filtersByAccountAndYearWhenGiven() {
+        when(termRepository.findByAccountIdAndYear(eq(4L), eq(2026), any(Sort.class)))
+                .thenReturn(List.of(new Term()));
 
-        assertEquals(1, termService.listTerms(2026).size());
+        assertEquals(1, termService.listTerms(4L, 2026).size());
     }
 }
