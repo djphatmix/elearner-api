@@ -94,7 +94,8 @@ public class TermServiceImpl implements TermService {
 
     private void assertNoOverlap(Long accountId, Integer year, java.time.LocalDate startDate,
                                  LocalDateTime endDateTime, Long excludeId) {
-        if (termRepository.existsOverlapping(accountId, year, startDate, endDateTime, excludeId)) {
+        if (termRepository.existsOverlapping(accountId, year, endDateTime.toLocalDate(),
+                startDate.atStartOfDay(), excludeId)) {
             throw new ApiException("Term dates overlap with an existing term", HttpStatus.CONFLICT);
         }
     }

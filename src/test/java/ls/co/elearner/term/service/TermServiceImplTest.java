@@ -43,7 +43,7 @@ class TermServiceImplTest {
         LocalDate start = LocalDate.of(2025, 1, 15);
         LocalDate end = LocalDate.of(2025, 4, 11);
         LocalDateTime endDateTime = end.atTime(23, 59, 59, 999_000_000);
-        when(termRepository.existsOverlapping(4L, 2025, start, endDateTime, null)).thenReturn(false);
+        when(termRepository.existsOverlapping(4L, 2025, endDateTime.toLocalDate(), start.atStartOfDay(), null)).thenReturn(false);
         when(termRepository.save(any(Term.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         Term saved = termService.createTerm(new CreateTermRequest(4L, "Term 1", 2025, start, end));
@@ -61,7 +61,7 @@ class TermServiceImplTest {
     void createTerm_defaultsEndDateToEndOfStartDayWhenNull() {
         LocalDate start = LocalDate.of(2025, 1, 15);
         LocalDateTime endDateTime = start.atTime(23, 59, 59, 999_000_000);
-        when(termRepository.existsOverlapping(4L, 2025, start, endDateTime, null)).thenReturn(false);
+        when(termRepository.existsOverlapping(4L, 2025, endDateTime.toLocalDate(), start.atStartOfDay(), null)).thenReturn(false);
         when(termRepository.save(any(Term.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         Term saved = termService.createTerm(new CreateTermRequest(4L, "Term 1", 2025, start, null));
@@ -73,7 +73,7 @@ class TermServiceImplTest {
     void createTerm_throwsApiExceptionWhenOverlapping() {
         LocalDate start = LocalDate.of(2025, 3, 1);
         LocalDate end = LocalDate.of(2025, 5, 1);
-        when(termRepository.existsOverlapping(4L, 2025, start, end.atTime(23, 59, 59, 999_000_000), null))
+        when(termRepository.existsOverlapping(4L, 2025, end, start.atStartOfDay(), null))
                 .thenReturn(true);
 
         ApiException ex = assertThrows(ApiException.class,
@@ -103,7 +103,7 @@ class TermServiceImplTest {
         existing.setAccountId(4L);
         existing.setName("Old");
         when(termRepository.findById(1L)).thenReturn(Optional.of(existing));
-        when(termRepository.existsOverlapping(4L, 2025, start, endDateTime, 1L)).thenReturn(false);
+        when(termRepository.existsOverlapping(4L, 2025, endDateTime.toLocalDate(), start.atStartOfDay(), 1L)).thenReturn(false);
 
         Term updated = termService.updateTerm(1L, new UpdateTermRequest(4L, "New", 2025, start, end));
 

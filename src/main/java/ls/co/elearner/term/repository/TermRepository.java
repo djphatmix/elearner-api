@@ -16,11 +16,11 @@ public interface TermRepository extends JpaRepository<Term, Long> {
     List<Term> findByAccountIdAndYear(Long accountId, Integer year, Sort sort);
 
     @Query("select count(t) > 0 from Term t where t.accountId = :accountId and t.year = :year "
-            + "and t.startDate < :endDate and :startDate < t.endDate "
+            + "and t.startDate <= :endDay and t.endDate > :startOfStartDay "
             + "and (:excludeId is null or t.id <> :excludeId)")
     boolean existsOverlapping(@Param("accountId") Long accountId,
                               @Param("year") Integer year,
-                              @Param("startDate") LocalDate startDate,
-                              @Param("endDate") LocalDateTime endDate,
+                              @Param("endDay") LocalDate endDay,
+                              @Param("startOfStartDay") LocalDateTime startOfStartDay,
                               @Param("excludeId") Long excludeId);
 }
