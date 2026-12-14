@@ -3,7 +3,10 @@ package ls.co.elearner.teacher.controller;
 import ls.co.elearner.auth.security.JwtAuthenticationFilter;
 import ls.co.elearner.auth.security.JwtTokenService;
 import ls.co.elearner.auth.security.SecurityConfig;
+import ls.co.elearner.account.entity.Account;
 import ls.co.elearner.exception.ApiException;
+import ls.co.elearner.profile.entity.Profile;
+import ls.co.elearner.teacher.entity.Teacher;
 import ls.co.elearner.teacher.service.TeacherService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,6 +21,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -39,6 +43,20 @@ class TeacherControllerTest {
 
     @Test
     void addTeacherReturnsCreated() throws Exception {
+        Account account = new Account();
+        account.setId(1L);
+        Profile profile = new Profile();
+        profile.setId(2L);
+        profile.setAccount(account);
+        profile.setFirstName("Thandi");
+        profile.setLastName("Mokoena");
+        profile.setEmailAddress("thandi@school.test");
+        profile.setContactNumber("0821234567");
+        Teacher teacher = new Teacher();
+        teacher.setId(3L);
+        teacher.setProfile(profile);
+        when(teacherService.addTeacher(any())).thenReturn(teacher);
+
         mockMvc.perform(post("/api/teachers")
                         .contentType("application/json")
                         .content(VALID_CREATE_BODY))

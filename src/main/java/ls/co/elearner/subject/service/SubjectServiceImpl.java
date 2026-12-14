@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -94,16 +95,31 @@ public class SubjectServiceImpl implements SubjectService {
 
     @Override
     @Transactional
+    public SubjectResponse updateWeighting(Long accountId, Long subjectId, SubjectWeightingRequest request) {
+        Subject subject = findSubject(accountId, subjectId);
+        applyWeighting(subject, request);
+        return SubjectMapper.toSubjectResponse(subjectRepository.save(subject));
+    }
+
+    @Override
+    @Transactional
     public void deleteSubject(Long accountId, Long subjectId) {
         subjectRepository.delete(findSubject(accountId, subjectId));
     }
 
     @Override
     @Transactional(readOnly = true)
-    public SubjectTopicsResponse getSubjectTopics(Long accountId, Long subjectId) {
+    public SubjectTopicsResponse getSubjectTopics(Long accountId, Long subjectId, Long gradeId) {
         Subject subject = findSubject(accountId, subjectId);
         List<SubjectTopicUsage> topics = subject.getTopics().stream()
-                .map(topic -> new SubjectTopicUsage(topic.getName(), 0))
+                .filter(topic -> gradeId == null
+                        || (topic.getGrade() != null && gradeId.equals(topic.getGrade().getId())))
+                .sorted(Comparator.comparing(SubjectTopic::getName))
+                .map(topic -> new SubjectTopicUsage(
+                        topic.getName(),
+                        0,
+                        topic.getGrade() == null ? null : topic.getGrade().getId(),
+                        topic.getGrade() == null ? null : topic.getGrade().getName()))
                 .toList();
         return new SubjectTopicsResponse(SubjectMapper.toSubjectResponse(subject), topics);
     }

@@ -3,6 +3,9 @@ package ls.co.elearner.teacher.service;
 import ls.co.elearner.account.entity.Account;
 import ls.co.elearner.account.service.AccountService;
 import ls.co.elearner.exception.ApiException;
+import ls.co.elearner.grade.repository.GradeRepository;
+import ls.co.elearner.grade.repository.GroupRepository;
+import ls.co.elearner.subject.repository.SubjectRepository;
 import ls.co.elearner.profile.entity.Profile;
 import ls.co.elearner.profile.service.ProfileService;
 import ls.co.elearner.teacher.dto.CreateTeacherRequest;
@@ -40,6 +43,15 @@ class TeacherServiceImplTest {
     @Mock
     private AccountService accountService;
 
+    @Mock
+    private GradeRepository gradeRepository;
+
+    @Mock
+    private GroupRepository groupRepository;
+
+    @Mock
+    private SubjectRepository subjectRepository;
+
     @InjectMocks
     private TeacherServiceImpl teacherService;
 
@@ -63,7 +75,8 @@ class TeacherServiceImplTest {
     void updateTeacherThrowsWhenTeacherNotFound() {
         when(teacherRepository.findById(anyLong())).thenReturn(Optional.empty());
 
-        UpdateTeacherRequest request = new UpdateTeacherRequest("Jane", null, null, null);
+        UpdateTeacherRequest request = new UpdateTeacherRequest(null, "Jane", null, null, null, null, null,
+                null, null, null, null, null, null);
 
         ApiException exception = assertThrows(ApiException.class,
                 () -> teacherService.updateTeacher(99L, request));

@@ -2,6 +2,10 @@ package ls.co.elearner.teacher.controller;
 
 import jakarta.validation.Valid;
 import ls.co.elearner.teacher.dto.CreateTeacherRequest;
+import ls.co.elearner.teacher.dto.TeacherClassAssignmentRequest;
+import ls.co.elearner.teacher.dto.TeacherClassAssignmentResponse;
+import ls.co.elearner.teacher.dto.TeacherDetailResponse;
+import ls.co.elearner.teacher.dto.TeacherListItemResponse;
 import ls.co.elearner.teacher.dto.TeacherResponse;
 import ls.co.elearner.teacher.dto.UpdateTeacherRequest;
 import ls.co.elearner.teacher.mapper.TeacherMapper;
@@ -12,6 +16,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/teachers")
@@ -25,8 +31,8 @@ public class TeacherController {
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    public void addTeacher(@Valid @RequestBody CreateTeacherRequest createTeacherRequest) {
-        teacherService.addTeacher(createTeacherRequest);
+    public TeacherListItemResponse addTeacher(@Valid @RequestBody CreateTeacherRequest createTeacherRequest) {
+        return TeacherMapper.toListItemResponse(teacherService.addTeacher(createTeacherRequest));
     }
 
     @GetMapping
@@ -38,10 +44,27 @@ public class TeacherController {
         return TeacherMapper.toResponse(teacherService.listTeachers(accountId, pageable));
     }
 
+    @GetMapping("/{id}")
+    public TeacherDetailResponse getTeacher(@PathVariable Long id) {
+        return teacherService.getTeacherDetails(id);
+    }
+
     @PutMapping("/{id}")
-    public void updateTeacher(@PathVariable Long id,
+    public TeacherDetailResponse updateTeacher(@PathVariable Long id,
                               @Valid @RequestBody UpdateTeacherRequest updateTeacherRequest) {
-        teacherService.updateTeacher(id, updateTeacherRequest);
+        return teacherService.updateTeacher(id, updateTeacherRequest);
+    }
+
+    @GetMapping("/{id}/class-assignments")
+    public List<TeacherClassAssignmentResponse> getClassAssignments(@PathVariable Long id) {
+        return teacherService.getClassAssignments(id);
+    }
+
+    @PutMapping("/{id}/class-assignments")
+    public List<TeacherClassAssignmentResponse> replaceClassAssignments(
+            @PathVariable Long id,
+            @Valid @RequestBody List<@Valid TeacherClassAssignmentRequest> requests) {
+        return teacherService.replaceClassAssignments(id, requests);
     }
 
     @DeleteMapping("/{id}")

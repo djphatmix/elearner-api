@@ -203,4 +203,35 @@ class SubjectServiceImplTest {
 
         assertNull(response.weighting());
     }
+
+    @Test
+    void updateWeightingReplacesWeighting() {
+        Subject subject = new Subject();
+        subject.setId(7L);
+        Account account = new Account();
+        account.setId(4L);
+        subject.setAccount(account);
+        when(subjectRepository.findByIdAndAccountId(7L, 4L)).thenReturn(java.util.Optional.of(subject));
+        when(subjectRepository.save(any(Subject.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        SubjectResponse response = subjectService.updateWeighting(4L, 7L,
+                new SubjectWeightingRequest(new BigDecimal("60"), new BigDecimal("20"),
+                        new BigDecimal("10"), new BigDecimal("10")));
+
+        assertEquals(new BigDecimal("60"), response.weighting().assignment());
+        assertEquals(new BigDecimal("10"), response.weighting().quiz());
+    }
+
+    @Test
+    void updateWeightingRejectsTotalNotEqualTo100() {
+        Subject subject = new Subject();
+        subject.setId(7L);
+        when(subjectRepository.findByIdAndAccountId(7L, 4L)).thenReturn(java.util.Optional.of(subject));
+
+        ApiException ex = assertThrows(ApiException.class, () -> subjectService.updateWeighting(4L, 7L,
+                new SubjectWeightingRequest(new BigDecimal("60"), new BigDecimal("20"),
+                        new BigDecimal("10"), new BigDecimal("20"))));
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getHttpStatus());
+    }
 }

@@ -1,5 +1,7 @@
 package ls.co.elearner.teacher.dto;
 
+import java.time.Instant;
+
 public record TeacherListItemResponse(
         Long id,
         Long profileId,
@@ -7,6 +9,8 @@ public record TeacherListItemResponse(
         String firstName,
         String lastName,
         String emailAddress,
-        String contactNumber
+        String contactNumber,
+        Instant creationDate,
+        String createdBy
 ) {
 }

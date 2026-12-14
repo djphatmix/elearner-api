@@ -50,6 +50,9 @@ public class SecurityConfig {
                                 "/api/learners/**", "/api/teachers/**", "/api/grades/**",
                                 "/api/events/**", "/api/periods/**", "/api/terms/**")
                                 .hasRole("ADMIN")
+                        // Only admins (for their own school, checked in the controller) can change subject weighting.
+                        .requestMatchers(HttpMethod.PUT, "/api/subjects/*/weighting")
+                                .hasAnyRole("SUPER_ADMIN", "ADMIN")
                         // Notes and quiz generation are teacher workflows, also usable by admins.
                         .requestMatchers("/api/notes/**", "/api/quizzes/**").hasAnyRole("ADMIN", "TEACHER")
                         .anyRequest().authenticated())
