@@ -4,6 +4,7 @@ import ls.co.elearner.teacher.dto.CreateTeacherRequest;
 import ls.co.elearner.teacher.dto.TeacherClassAssignmentRequest;
 import ls.co.elearner.teacher.dto.TeacherClassAssignmentResponse;
 import ls.co.elearner.teacher.dto.TeacherDetailResponse;
+import ls.co.elearner.teacher.dto.UpdatePersonalDetailsRequest;
 import ls.co.elearner.teacher.dto.UpdateTeacherRequest;
 import ls.co.elearner.teacher.entity.Teacher;
 import org.springframework.data.domain.Page;
@@ -22,6 +23,8 @@ public interface TeacherService {
     TeacherDetailResponse getTeacherDetails(Long teacherId);
 
     TeacherDetailResponse updateTeacher(Long teacherId, UpdateTeacherRequest updateTeacherRequest);
+
+    TeacherDetailResponse updatePersonalDetails(Long teacherId, UpdatePersonalDetailsRequest request);
 
     List<TeacherClassAssignmentResponse> getClassAssignments(Long teacherId);
 

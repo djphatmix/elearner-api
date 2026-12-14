@@ -7,6 +7,7 @@ import ls.co.elearner.teacher.dto.TeacherClassAssignmentResponse;
 import ls.co.elearner.teacher.dto.TeacherDetailResponse;
 import ls.co.elearner.teacher.dto.TeacherListItemResponse;
 import ls.co.elearner.teacher.dto.TeacherResponse;
+import ls.co.elearner.teacher.dto.UpdatePersonalDetailsRequest;
 import ls.co.elearner.teacher.dto.UpdateTeacherRequest;
 import ls.co.elearner.teacher.mapper.TeacherMapper;
 import ls.co.elearner.teacher.service.TeacherService;
@@ -53,6 +54,12 @@ public class TeacherController {
     public TeacherDetailResponse updateTeacher(@PathVariable Long id,
                               @Valid @RequestBody UpdateTeacherRequest updateTeacherRequest) {
         return teacherService.updateTeacher(id, updateTeacherRequest);
+    }
+
+    @PutMapping("/{id}/personal")
+    public TeacherDetailResponse updatePersonalDetails(@PathVariable Long id,
+                                                       @Valid @RequestBody UpdatePersonalDetailsRequest request) {
+        return teacherService.updatePersonalDetails(id, request);
     }
 
     @GetMapping("/{id}/class-assignments")

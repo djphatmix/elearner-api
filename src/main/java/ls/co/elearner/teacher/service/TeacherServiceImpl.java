@@ -18,6 +18,7 @@ import ls.co.elearner.teacher.dto.TeacherClassAssignmentResponse;
 import ls.co.elearner.teacher.dto.TeacherDetailResponse;
 import ls.co.elearner.teacher.dto.TeacherQualificationDto;
 import ls.co.elearner.teacher.dto.TeacherSpecialityDto;
+import ls.co.elearner.teacher.dto.UpdatePersonalDetailsRequest;
 import ls.co.elearner.teacher.dto.UpdateTeacherRequest;
 import ls.co.elearner.teacher.entity.Teacher;
 import ls.co.elearner.teacher.entity.TeacherClassAssignment;
@@ -136,6 +137,32 @@ public class TeacherServiceImpl implements TeacherService {
         return TeacherMapper.toDetailResponse(teacherRepository.save(teacher));
     }
 
+    /** Updates only personal details; education and speciality are left untouched. */
+    @Override
+    @Transactional
+    public TeacherDetailResponse updatePersonalDetails(Long teacherId, UpdatePersonalDetailsRequest request) {
+        Teacher teacher = getTeacher(teacherId);
+        Profile profile = teacher.getProfile();
+
+        if (!request.emailAddress().equalsIgnoreCase(profile.getEmailAddress())) {
+            profileService.checkIfEmailAddressAlreadyExists(request.emailAddress());
+        }
+        profile.setFirstName(request.firstName());
+        profile.setLastName(request.lastName());
+        profile.setEmailAddress(request.emailAddress());
+        profile.setContactNumber(request.contactNumber());
+
+        teacher.setTitle(request.title());
+        teacher.setGender(request.gender());
+        teacher.setDateOfBirth(request.dateOfBirth());
+        teacher.setEmployeeNumber(request.employeeNumber());
+        teacher.setEmploymentDate(request.employmentDate());
+        teacher.setAddress(request.address());
+        teacher.setPhoto(request.photo());
+
+        return TeacherMapper.toDetailResponse(teacherRepository.save(teacher));
+    }
+
     @Override
     @Transactional(readOnly = true)
     public List<TeacherClassAssignmentResponse> getClassAssignments(Long teacherId) {
@@ -174,6 +201,7 @@ public class TeacherServiceImpl implements TeacherService {
 
     private void replaceQualifications(Teacher teacher, List<TeacherQualificationDto> dtos) {
         teacher.getQualifications().clear();
+        teacherRepository.flush();
         for (TeacherQualificationDto dto : dtos) {
             TeacherQualification qualification = new TeacherQualification();
             qualification.setTeacher(teacher);
@@ -187,6 +215,7 @@ public class TeacherServiceImpl implements TeacherService {
 
     private void replaceSpecialities(Teacher teacher, List<TeacherSpecialityDto> dtos, Long accountId) {
         teacher.getSpecialities().clear();
+        teacherRepository.flush();
         for (TeacherSpecialityDto dto : dtos) {
             Subject subject = subjectRepository.findByIdAndAccountId(dto.subjectId(), accountId)
                     .orElseThrow(() -> new ApiException("Subject with id " + dto.subjectId() + " not found", HttpStatus.NOT_FOUND));
