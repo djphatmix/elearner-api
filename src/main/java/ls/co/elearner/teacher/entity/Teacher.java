@@ -1,5 +1,7 @@
 package ls.co.elearner.teacher.entity;
 
+import ls.co.elearner.common.entity.AuditableEntity;
+
 import jakarta.persistence.*;
 import ls.co.elearner.profile.entity.Profile;
 import lombok.Getter;
@@ -11,7 +13,7 @@ import lombok.Setter;
 @Table(name = "teacher", uniqueConstraints = {
         @UniqueConstraint(name = "uk_teacher_profile", columnNames = "profile_id")
 })
-public class Teacher {
+public class Teacher extends AuditableEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

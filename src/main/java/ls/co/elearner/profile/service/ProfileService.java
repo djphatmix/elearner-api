@@ -9,10 +9,13 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
 import java.time.Instant;
+import java.util.Optional;
 
 public interface ProfileService {
 
     Page<Profile> getProfilesByAccountAndRole(Long accountId, Role role, Pageable pageable);
+
+    Optional<Profile> findByEmailAddress(String emailAddress);
 
     void checkIfEmailAddressAlreadyExists(String emailAddress);
 
@@ -23,6 +26,8 @@ public interface ProfileService {
     Profile getProfile(Long profileId);
 
     Profile updateProfileStatus(Long profileId, AccountStatus status);
+
+    Profile updateProfile(Long profileId, String firstName, String lastName, String contactNumber, String emailAddress);
 
     void deleteProfileById(Long profileId);
 

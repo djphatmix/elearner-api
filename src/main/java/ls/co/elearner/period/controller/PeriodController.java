@@ -8,6 +8,7 @@ import ls.co.elearner.period.dto.UpdatePeriodRequest;
 import ls.co.elearner.period.mapper.PeriodMapper;
 import ls.co.elearner.period.service.PeriodService;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -48,5 +49,11 @@ public class PeriodController {
     public PeriodResponse updatePeriod(@PathVariable Long id,
                                        @Valid @RequestBody UpdatePeriodRequest request) {
         return PeriodMapper.toResponse(periodService.updatePeriod(id, request));
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deletePeriod(@PathVariable Long id, @RequestParam Long accountId) {
+        periodService.deletePeriod(id, accountId);
     }
 }

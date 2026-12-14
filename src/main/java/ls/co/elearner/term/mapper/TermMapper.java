@@ -1,7 +1,5 @@
 package ls.co.elearner.term.mapper;
 
-import java.time.Instant;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import ls.co.elearner.term.dto.CreateTermRequest;
 import ls.co.elearner.term.dto.TermResponse;
@@ -18,23 +16,13 @@ public final class TermMapper {
                 term.getStartDate(), term.getEndDate(), term.getCreatedAt(), term.getCreatedBy());
     }
 
-    public static Term toEntity(CreateTermRequest request, LocalDateTime endDateTime, String createdBy) {
-        return toEntity(request.accountId(), request.name(), request.year(), request.startDate(), endDateTime,
-                createdBy);
-    }
-
-    public static Term toEntity(Long accountId, String name, Integer year, LocalDate startDate,
-                                LocalDateTime endDate, String createdBy) {
-        Instant now = Instant.now();
+    public static Term toEntity(CreateTermRequest request, LocalDateTime endDateTime) {
         Term term = new Term();
-        term.setAccountId(accountId);
-        term.setName(name);
-        term.setYear(year);
-        term.setStartDate(startDate);
-        term.setEndDate(endDate);
-        term.setCreatedAt(now);
-        term.setUpdatedAt(now);
-        term.setCreatedBy(createdBy);
+        term.setAccountId(request.accountId());
+        term.setName(request.name());
+        term.setYear(request.year());
+        term.setStartDate(request.startDate());
+        term.setEndDate(endDateTime);
         return term;
     }
 }

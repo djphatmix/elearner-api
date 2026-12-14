@@ -4,6 +4,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -30,7 +31,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(PeriodController.class)
 @Import({SecurityConfig.class, JwtAuthenticationFilter.class, JwtTokenService.class})
-@WithMockUser
+@WithMockUser(roles = "ADMIN")
 class PeriodControllerTest {
 
     private static final String VALID_BODY = """
@@ -118,6 +119,19 @@ class PeriodControllerTest {
                         .content(VALID_BODY))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1));
+    }
+
+    @Test
+    void deletePeriodReturnsNoContent() throws Exception {
+        mockMvc.perform(delete("/api/periods/1").param("accountId", "1"))
+                .andExpect(status().isNoContent());
+        verify(periodService).deletePeriod(1L, 1L);
+    }
+
+    @Test
+    void deletePeriodRejectsMissingAccountId() throws Exception {
+        mockMvc.perform(delete("/api/periods/1"))
+                .andExpect(status().isBadRequest());
     }
 
     private static Period buildPeriod(Long id) {

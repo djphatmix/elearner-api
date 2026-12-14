@@ -23,7 +23,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(MedicalRecordController.class)
 @Import({SecurityConfig.class, JwtAuthenticationFilter.class, JwtTokenService.class})
-@WithMockUser
+@WithMockUser(roles = "ADMIN")
 class MedicalRecordControllerTest {
 
     private static final String VALID_CREATE_BODY = """

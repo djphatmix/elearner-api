@@ -43,7 +43,7 @@ class ProfileServiceImplTest {
         assertEquals("Jane", savedProfile.getValue().getFirstName());
         assertSame(account, savedProfile.getValue().getAccount());
         assertEquals(Role.ADMIN, savedProfile.getValue().getRole());
-        assertNull(savedProfile.getValue().getPasswordHash());
+        assertNull(savedProfile.getValue().getPassword());
     }
 
     @Test
@@ -55,6 +55,37 @@ class ProfileServiceImplTest {
 
         assertEquals(HttpStatus.CONFLICT, exception.getHttpStatus());
         assertEquals("\"jane@school.test\" is already registered to another user", exception.getMessage());
+        verify(profileRepository, never()).save(any(Profile.class));
+    }
+
+    @Test
+    void updatesProfileDetailsAndNormalisesEmailAddress() {
+        Profile existing = new Profile();
+        existing.setFirstName("Jane");
+        existing.setLastName("Dlamini");
+        existing.setEmailAddress("jane@school.test");
+        when(profileRepository.findById(7L)).thenReturn(java.util.Optional.of(existing));
+        when(profileRepository.save(existing)).thenReturn(existing);
+
+        Profile updated = profileService.updateProfile(7L, "Janet", "Dube", "0821234567", "Janet@School.test");
+
+        assertEquals("Janet", updated.getFirstName());
+        assertEquals("Dube", updated.getLastName());
+        assertEquals("0821234567", updated.getContactNumber());
+        assertEquals("janet@school.test", updated.getEmailAddress());
+    }
+
+    @Test
+    void rejectsUpdateWhenEmailAddressBelongsToAnotherProfile() {
+        Profile existing = new Profile();
+        existing.setEmailAddress("jane@school.test");
+        when(profileRepository.findById(7L)).thenReturn(java.util.Optional.of(existing));
+        when(profileRepository.existsByEmailAddress("mark@school.test")).thenReturn(true);
+
+        ApiException exception = assertThrows(ApiException.class,
+                () -> profileService.updateProfile(7L, "Jane", "Dlamini", "", "mark@school.test"));
+
+        assertEquals(HttpStatus.CONFLICT, exception.getHttpStatus());
         verify(profileRepository, never()).save(any(Profile.class));
     }
 }

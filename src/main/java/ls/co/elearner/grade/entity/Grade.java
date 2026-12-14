@@ -2,10 +2,10 @@ package ls.co.elearner.grade.entity;
 
 import jakarta.persistence.*;
 import ls.co.elearner.account.entity.Account;
+import ls.co.elearner.common.entity.AuditableEntity;
 import lombok.Getter;
 import lombok.Setter;
 
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -13,7 +13,7 @@ import java.util.List;
 @Setter
 @Entity
 @Table(name = "grade", uniqueConstraints = @UniqueConstraint(name = "uk_grade_account_name", columnNames = {"account_id", "name"}))
-public class Grade {
+public class Grade extends AuditableEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -29,9 +29,4 @@ public class Grade {
     @OneToMany(mappedBy = "grade", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Group> groups = new ArrayList<>();
 
-    @Column(nullable = false)
-    private Instant createdAt;
-
-    @Column(nullable = false)
-    private Instant updatedAt;
 }

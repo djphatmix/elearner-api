@@ -8,6 +8,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import ls.co.elearner.common.entity.AuditableEntity;
 import java.time.Instant;
 import java.time.LocalDate;
 import lombok.Getter;
@@ -18,7 +19,7 @@ import ls.co.elearner.event.enums.EventCategory;
 @Setter
 @Entity
 @Table(name = "event")
-public class Event {
+public class Event extends AuditableEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -43,9 +44,4 @@ public class Event {
     @Column(name = "description", length = 1000)
     private String description;
 
-    @Column(name = "created_at", nullable = false)
-    private Instant createdAt;
-
-    @Column(name = "updated_at", nullable = false)
-    private Instant updatedAt;
 }

@@ -7,7 +7,6 @@ import jakarta.validation.constraints.Size;
 import ls.co.elearner.account.enums.AccountStatus;
 import ls.co.elearner.account.enums.AccountType;
 
-/** Update account details (SA-9). The super admin can edit account name, status, and contact details. */
 public record UpdateAccountRequest(
         @NotBlank(message = "Account name is required") @Size(max = 120, message = "The account name is too long") String name,
         @NotNull(message = "Account status is required") AccountStatus status,

@@ -1,5 +1,7 @@
 package ls.co.elearner.account.entity;
 
+import ls.co.elearner.common.entity.AuditableEntity;
+
 import jakarta.persistence.*;
 import ls.co.elearner.account.enums.AccountStatus;
 import ls.co.elearner.account.enums.AccountType;
@@ -12,7 +14,7 @@ import java.time.Instant;
 @Setter
 @Entity
 @Table(name = "account")
-public class Account {
+public class Account extends AuditableEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -52,9 +54,6 @@ public class Account {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private AccountStatus accountStatus;
-
-    @Column(nullable = false)
-    private Instant createdAt;
 
     @Column
     private Instant lastLogin;

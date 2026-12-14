@@ -16,9 +16,7 @@ import ls.co.elearner.account.service.AccountService;
 import ls.co.elearner.auth.security.AuthContext;
 import ls.co.elearner.auth.security.AuthenticatedUser;
 import ls.co.elearner.exception.ApiException;
-import ls.co.elearner.profile.entity.Profile;
 import ls.co.elearner.profile.enums.Role;
-import ls.co.elearner.profile.repository.ProfileRepository;
 import ls.co.elearner.term.dto.CreateTermRequest;
 import ls.co.elearner.term.dto.UpdateTermRequest;
 import ls.co.elearner.term.entity.Term;
@@ -42,9 +40,6 @@ class TermServiceImplTest {
     @Mock
     private AccountService accountService;
 
-    @Mock
-    private ProfileRepository profileRepository;
-
     @InjectMocks
     private TermServiceImpl termService;
 
@@ -64,7 +59,6 @@ class TermServiceImplTest {
         LocalDate end = LocalDate.of(2025, 4, 11);
         LocalDateTime endDateTime = end.atTime(23, 59, 59, 999_000_000);
         when(termRepository.existsOverlapping(4L, 2025, endDateTime.toLocalDate(), start.atStartOfDay(), null)).thenReturn(false);
-        when(profileRepository.findById(1L)).thenReturn(Optional.empty());
         when(termRepository.save(any(Term.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         Term saved = termService.createTerm(new CreateTermRequest(4L, "Term 1", 2025, start, end));
@@ -76,33 +70,6 @@ class TermServiceImplTest {
         assertEquals(endDateTime, saved.getEndDate());
         verify(accountService).getAccount(4L);
         verify(termRepository).save(any(Term.class));
-    }
-
-    @Test
-    void createTerm_setsCreatedByToCallerFullName() {
-        LocalDate start = LocalDate.of(2025, 1, 15);
-        Profile profile = new Profile();
-        profile.setFirstName("Jane");
-        profile.setLastName("Doe");
-        when(profileRepository.findById(1L)).thenReturn(Optional.of(profile));
-        when(termRepository.existsOverlapping(4L, 2025, start.atTime(23, 59, 59, 999_000_000).toLocalDate(), start.atStartOfDay(), null)).thenReturn(false);
-        when(termRepository.save(any(Term.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        Term saved = termService.createTerm(new CreateTermRequest(4L, "Term 1", 2025, start, null));
-
-        assertEquals("Jane Doe", saved.getCreatedBy());
-    }
-
-    @Test
-    void createTerm_fallsBackToEmailWhenProfileMissing() {
-        LocalDate start = LocalDate.of(2025, 1, 15);
-        when(profileRepository.findById(1L)).thenReturn(Optional.empty());
-        when(termRepository.existsOverlapping(4L, 2025, start.atTime(23, 59, 59, 999_000_000).toLocalDate(), start.atStartOfDay(), null)).thenReturn(false);
-        when(termRepository.save(any(Term.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        Term saved = termService.createTerm(new CreateTermRequest(4L, "Term 1", 2025, start, null));
-
-        assertEquals("admin@test", saved.getCreatedBy());
     }
 
     @Test

@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
 import java.time.Instant;
+import java.util.Optional;
 
 @Service
 public class ProfileServiceImpl implements ProfileService {
@@ -32,6 +33,12 @@ public class ProfileServiceImpl implements ProfileService {
     public ProfileServiceImpl(ProfileRepository profileRepository, PasswordEncoder passwordEncoder) {
         this.profileRepository = profileRepository;
         this.passwordEncoder = passwordEncoder;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Profile> findByEmailAddress(String emailAddress) {
+        return profileRepository.findByEmailAddressIgnoreCase(emailAddress);
     }
 
     @Override
@@ -72,6 +79,21 @@ public class ProfileServiceImpl implements ProfileService {
 
     @Override
     @Transactional
+    public Profile updateProfile(Long profileId, String firstName, String lastName, String contactNumber, String emailAddress) {
+        Profile profile = getProfile(profileId);
+        String normalisedEmailAddress = normaliseEmailAddress(emailAddress);
+        if (!normalisedEmailAddress.equalsIgnoreCase(profile.getEmailAddress())) {
+            checkIfEmailAddressAlreadyExists(normalisedEmailAddress);
+        }
+        profile.setFirstName(firstName);
+        profile.setLastName(lastName);
+        profile.setContactNumber(contactNumber);
+        profile.setEmailAddress(normalisedEmailAddress);
+        return profileRepository.save(profile);
+    }
+
+    @Override
+    @Transactional
     public void deleteProfileById(Long profileId) {
         profileRepository.delete(getProfile(profileId));
     }
@@ -95,7 +117,7 @@ public class ProfileServiceImpl implements ProfileService {
     @Transactional
     public String generateTemporaryPassword(Profile profile) {
         String temporaryPassword = randomPassword();
-        profile.setPasswordHash(passwordEncoder.encode(temporaryPassword));
+        profile.setPassword(passwordEncoder.encode(temporaryPassword));
         profile.setStatus(AccountStatus.ACTIVE);
         profileRepository.save(profile);
         return temporaryPassword;

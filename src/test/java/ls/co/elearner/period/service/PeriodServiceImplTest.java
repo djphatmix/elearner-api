@@ -137,6 +137,26 @@ class PeriodServiceImplTest {
     }
 
     @Test
+    void deletePeriod_removesPeriodWhenAccountMatches() {
+        Period existing = buildPeriod(5L, ACCOUNT_ID);
+        when(periodRepository.findById(5L)).thenReturn(Optional.of(existing));
+
+        periodService.deletePeriod(5L, ACCOUNT_ID);
+
+        verify(periodRepository).delete(existing);
+    }
+
+    @Test
+    void deletePeriod_throwsNotFoundWhenAccountDoesNotMatch() {
+        Period existing = buildPeriod(5L, ACCOUNT_ID);
+        when(periodRepository.findById(5L)).thenReturn(Optional.of(existing));
+
+        ApiException ex = assertThrows(ApiException.class, () -> periodService.deletePeriod(5L, 2L));
+        assertEquals(HttpStatus.NOT_FOUND, ex.getHttpStatus());
+        verify(periodRepository, never()).delete(any(Period.class));
+    }
+
+    @Test
     void listPeriods_queriesByAccountIdSortedByStartTime() {
         List<Period> periods = List.of(buildPeriod(1L, ACCOUNT_ID));
         when(periodRepository.findByAccountId(anyLong(), any(Sort.class))).thenReturn(periods);

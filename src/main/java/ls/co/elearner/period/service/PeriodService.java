@@ -14,4 +14,6 @@ public interface PeriodService {
     Period updatePeriod(Long id, UpdatePeriodRequest request);
 
     List<Period> listPeriods(Long accountId);
+
+    void deletePeriod(Long id, Long accountId);
 }

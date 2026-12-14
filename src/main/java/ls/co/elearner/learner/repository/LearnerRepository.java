@@ -27,4 +27,10 @@ public interface LearnerRepository extends JpaRepository<Learner, Long> {
 
     boolean existsByGroupId(Long groupId);
 
+    long countByProfileAccountIdAndGroupGradeId(Long accountId, Long gradeId);
+
+    long countByProfileAccountIdAndGroupIsNull(Long accountId);
+
+    long countByProfileAccountId(Long accountId);
+
 }

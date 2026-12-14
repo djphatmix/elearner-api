@@ -31,7 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(EventController.class)
 @Import({SecurityConfig.class, JwtAuthenticationFilter.class, JwtTokenService.class})
-@WithMockUser
+@WithMockUser(roles = "ADMIN")
 class EventControllerTest {
 
     private static final String VALID_CREATE_BODY = """

@@ -37,6 +37,8 @@ public class SecurityConfig {
                         // An admin may look up their own account (checked in the controller); listing/creating/
                         // updating accounts and profile management remain platform-level, super-admin-only actions.
                         .requestMatchers(HttpMethod.GET, "/api/accounts/*").hasAnyRole("SUPER_ADMIN", "ADMIN")
+                        // An admin may create profiles for their own school (checked in the controller).
+                        .requestMatchers(HttpMethod.POST, "/api/profiles").hasAnyRole("SUPER_ADMIN", "ADMIN")
                         .requestMatchers("/api/accounts/**", "/api/profiles/**").hasRole("SUPER_ADMIN")
                         // Teachers can look up school data (learners, teachers, grades, events, periods, terms,
                         // and the learner sub-resources nested under /api/learners/**) but only admins can change it.

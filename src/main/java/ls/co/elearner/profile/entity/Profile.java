@@ -1,5 +1,7 @@
 package ls.co.elearner.profile.entity;
 
+import ls.co.elearner.common.entity.AuditableEntity;
+
 import jakarta.persistence.*;
 import ls.co.elearner.account.entity.Account;
 import ls.co.elearner.account.enums.AccountStatus;
@@ -16,7 +18,7 @@ import java.time.Instant;
         @Index(name = "idx_profile_account_role", columnList = "account_id, role"),
         @Index(name = "idx_profile_account_status", columnList = "account_id, status")
 })
-public class Profile {
+public class Profile extends AuditableEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -39,7 +41,7 @@ public class Profile {
     private String emailAddress;
 
     @Column(length = 100)
-    private String passwordHash;
+    private String password;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -48,9 +50,6 @@ public class Profile {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private AccountStatus status;
-
-    @Column(nullable = false)
-    private Instant createdAt;
 
     @Column
     private Instant lastLogin;

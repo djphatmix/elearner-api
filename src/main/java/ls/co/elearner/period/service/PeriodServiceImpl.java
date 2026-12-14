@@ -67,4 +67,14 @@ public class PeriodServiceImpl implements PeriodService {
     public List<Period> listPeriods(Long accountId) {
         return periodRepository.findByAccountId(accountId, Sort.by("startTime"));
     }
+
+    @Override
+    @Transactional
+    public void deletePeriod(Long id, Long accountId) {
+        Period period = getPeriod(id);
+        if (!period.getAccountId().equals(accountId)) {
+            throw new ApiException("Period not found", HttpStatus.NOT_FOUND);
+        }
+        periodRepository.delete(period);
+    }
 }

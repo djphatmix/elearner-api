@@ -5,6 +5,8 @@ import ls.co.elearner.account.service.AccountService;
 import ls.co.elearner.exception.ApiException;
 import ls.co.elearner.grade.dto.CreateGradeRequest;
 import ls.co.elearner.grade.dto.CreateGroupRequest;
+import ls.co.elearner.grade.dto.GradeListResponse;
+import ls.co.elearner.grade.dto.GradeResponse;
 import ls.co.elearner.grade.dto.UpdateGradeRequest;
 import ls.co.elearner.grade.entity.Grade;
 import ls.co.elearner.grade.entity.Group;
@@ -16,8 +18,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 @Service
 public class GradeServiceImpl implements GradeService {
@@ -46,16 +51,50 @@ public class GradeServiceImpl implements GradeService {
             throw new ApiException("Grade with name " + name + " already exists", HttpStatus.CONFLICT);
         }
 
-        Instant now = Instant.now();
-        Grade grade = GradeMapper.toGrade(request, account, now);
-        grade.getGroups().add(GradeMapper.toGroup(grade, name, now));
+        Grade grade = GradeMapper.toGrade(request, account);
+        grade.getGroups().add(GradeMapper.toGroup(grade, name));
         return gradeRepository.save(grade);
+    }
+
+    @Override
+    @Transactional
+    public List<Grade> createGrades(Long accountId, List<String> names, List<String> skipped) {
+        Account account = accountService.getAccount(accountId);
+        List<Grade> created = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (String name : names) {
+            String trimmed = name.trim();
+            if (!seen.add(trimmed.toLowerCase(Locale.ROOT))
+                    || gradeRepository.existsByAccountIdAndName(account.getId(), trimmed)) {
+                skipped.add(trimmed);
+                continue;
+            }
+            Grade grade = GradeMapper.toGrade(new CreateGradeRequest(accountId, trimmed), account);
+            grade.getGroups().add(GradeMapper.toGroup(grade, trimmed));
+            created.add(gradeRepository.save(grade));
+        }
+        return created;
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<Grade> listGrades(Long accountId) {
         return gradeRepository.findByAccountIdOrderByNameAsc(accountId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public GradeResponse toResponse(Grade grade) {
+        return GradeMapper.toGradeResponse(grade);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public GradeListResponse toListResponse(Grade grade) {
+        long learnerCount = learnerRepository.countByProfileAccountIdAndGroupGradeId(
+                grade.getAccount().getId(), grade.getId());
+        long unallocatedLearners = learnerRepository.countByProfileAccountIdAndGroupIsNull(grade.getAccount().getId());
+        return GradeMapper.toGradeListResponse(grade, learnerCount, unallocatedLearners);
     }
 
     @Override
@@ -75,7 +114,6 @@ public class GradeServiceImpl implements GradeService {
                 throw new ApiException("Grade with name " + name + " already exists", HttpStatus.CONFLICT);
             }
             grade.setName(name);
-            grade.setUpdatedAt(Instant.now());
         }
         return grade;
     }
@@ -100,8 +138,7 @@ public class GradeServiceImpl implements GradeService {
         String name = request.name();
         ensureGroupNameAvailable(gradeId, name);
 
-        Instant now = Instant.now();
-        Group group = GradeMapper.toGroup(grade, name, now);
+        Group group = GradeMapper.toGroup(grade, name);
         grade.getGroups().add(group);
         return groupRepository.save(group);
     }
@@ -115,7 +152,6 @@ public class GradeServiceImpl implements GradeService {
             ensureGroupNameAvailable(gradeId, name);
         }
         group.setName(name);
-        group.setUpdatedAt(Instant.now());
         return group;
     }
 

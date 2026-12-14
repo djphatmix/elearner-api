@@ -5,7 +5,7 @@ import ls.co.elearner.auth.dto.LoginResponse;
 import ls.co.elearner.auth.security.AuthenticatedUser;
 import ls.co.elearner.auth.security.JwtTokenService;
 import ls.co.elearner.profile.entity.Profile;
-import ls.co.elearner.profile.repository.ProfileRepository;
+import ls.co.elearner.profile.service.ProfileService;
 import ls.co.elearner.account.enums.AccountStatus;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -15,14 +15,14 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AuthServiceImpl implements AuthService {
 
-    private final ProfileRepository profileRepository;
+    private final ProfileService profileService;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenService jwtTokenService;
 
-    public AuthServiceImpl(ProfileRepository profileRepository,
+    public AuthServiceImpl(ProfileService profileService,
                            PasswordEncoder passwordEncoder,
                            JwtTokenService jwtTokenService) {
-        this.profileRepository = profileRepository;
+        this.profileService = profileService;
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenService = jwtTokenService;
     }
@@ -30,10 +30,10 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional(readOnly = true)
     public LoginResponse login(LoginRequest request) {
-        Profile profile = profileRepository.findByEmailAddressIgnoreCase(request.emailAddress())
+        Profile profile = profileService.findByEmailAddress(request.emailAddress())
                 .orElseThrow(() -> new BadCredentialsException("Invalid email address or password"));
-        if (profile.getPasswordHash() == null
-                || !passwordEncoder.matches(request.password(), profile.getPasswordHash())) {
+        if (profile.getPassword() == null
+                || !passwordEncoder.matches(request.password(), profile.getPassword())) {
             throw new BadCredentialsException("Invalid email address or password");
         }
         if (profile.getStatus() != AccountStatus.ACTIVE) {
@@ -43,6 +43,7 @@ public class AuthServiceImpl implements AuthService {
         AuthenticatedUser user = new AuthenticatedUser(
                 profile.getId(), accountId, profile.getEmailAddress(), profile.getRole());
         String token = jwtTokenService.issue(user);
-        return new LoginResponse(token, profile.getId(), accountId, profile.getEmailAddress(), profile.getRole());
+        return new LoginResponse(token, profile.getId(), accountId,
+                profile.getFirstName(), profile.getLastName(), profile.getEmailAddress(), profile.getRole());
     }
 }

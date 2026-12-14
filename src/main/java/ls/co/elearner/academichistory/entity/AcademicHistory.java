@@ -1,5 +1,7 @@
 package ls.co.elearner.academichistory.entity;
 
+import ls.co.elearner.common.entity.AuditableEntity;
+
 import jakarta.persistence.*;
 import ls.co.elearner.learner.entity.Learner;
 import lombok.Getter;
@@ -13,7 +15,7 @@ import java.time.Instant;
 @Table(name = "academic_history", uniqueConstraints = {
         @UniqueConstraint(name = "uk_academic_history_learner", columnNames = "learner_id")
 })
-public class AcademicHistory {
+public class AcademicHistory extends AuditableEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -38,7 +40,5 @@ public class AcademicHistory {
     @Column(name = "academic_average")
     private Double academicAverage;
 
-    @Column(name = "updated_at", nullable = false)
-    private Instant updatedAt;
 
 }

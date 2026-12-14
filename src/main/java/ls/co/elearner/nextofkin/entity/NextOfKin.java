@@ -1,5 +1,7 @@
 package ls.co.elearner.nextofkin.entity;
 
+import ls.co.elearner.common.entity.AuditableEntity;
+
 import jakarta.persistence.*;
 import ls.co.elearner.learner.entity.Learner;
 import lombok.Getter;
@@ -11,7 +13,7 @@ import lombok.Setter;
 @Table(name = "next_of_kin", indexes = {
         @Index(name = "idx_next_of_kin_learner", columnList = "learner_id")
 })
-public class NextOfKin {
+public class NextOfKin extends AuditableEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

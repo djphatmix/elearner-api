@@ -4,9 +4,12 @@ import jakarta.validation.Valid;
 import ls.co.elearner.account.dto.FirstAdministratorRequest;
 import ls.co.elearner.account.entity.Account;
 import ls.co.elearner.account.service.AccountService;
+import ls.co.elearner.auth.security.AuthContext;
+import ls.co.elearner.exception.ApiException;
 import ls.co.elearner.profile.dto.CreateProfileRequest;
 import ls.co.elearner.profile.dto.ProfilePageResponse;
 import ls.co.elearner.profile.dto.ProfileResponse;
+import ls.co.elearner.profile.dto.UpdateProfileRequest;
 import ls.co.elearner.profile.dto.UpdateProfileStatusRequest;
 import ls.co.elearner.profile.entity.Profile;
 import ls.co.elearner.profile.enums.Role;
@@ -14,6 +17,7 @@ import ls.co.elearner.profile.mapper.ProfileMapper;
 import ls.co.elearner.profile.service.ProfileService;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -42,6 +46,15 @@ public class ProfileController {
 
     @PostMapping
     public ResponseEntity<Void> createProfile(@Valid @RequestBody CreateProfileRequest request) {
+        var caller = AuthContext.get();
+        if (caller.role() == Role.ADMIN) {
+            if (!request.accountId().equals(caller.accountId())) {
+                throw new ApiException("You can only create users for your own school", HttpStatus.FORBIDDEN);
+            }
+            if (request.role() == Role.SUPER_ADMIN) {
+                throw new ApiException("Admins cannot create super admins", HttpStatus.FORBIDDEN);
+            }
+        }
         profileService.checkIfEmailAddressAlreadyExists(request.emailAddress());
         Account account = accountService.getAccount(request.accountId());
 
@@ -71,6 +84,18 @@ public class ProfileController {
             @PathVariable Long id,
             @Valid @RequestBody UpdateProfileStatusRequest request) {
         return ProfileMapper.toResponse(profileService.updateProfileStatus(id, request.status()));
+    }
+
+    @PutMapping("/{id}")
+    public ProfileResponse updateProfile(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateProfileRequest request) {
+        return ProfileMapper.toResponse(profileService.updateProfile(
+                id,
+                request.firstName(),
+                request.lastName(),
+                request.contactNumber(),
+                request.emailAddress()));
     }
 
     @DeleteMapping("/{id}")

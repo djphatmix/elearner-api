@@ -1,6 +1,6 @@
 -- Platform super admin: belongs to no account and manages school accounts.
--- password_hash is a BCrypt hash of the initial password; change it after first login.
-INSERT INTO profile (account_id, first_name, last_name, contact_number, email_address, password_hash, role, status, created_at)
+-- password is a BCrypt hash of the initial password; change it after first login.
+INSERT INTO profile (account_id, first_name, last_name, contact_number, email_address, password, role, status, created_at)
 VALUES (
     NULL,
     'Tumelo',

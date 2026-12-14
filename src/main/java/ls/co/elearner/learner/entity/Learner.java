@@ -1,5 +1,7 @@
 package ls.co.elearner.learner.entity;
 
+import ls.co.elearner.common.entity.AuditableEntity;
+
 import jakarta.persistence.*;
 import ls.co.elearner.grade.entity.Group;
 import ls.co.elearner.learner.enums.Gender;
@@ -15,7 +17,7 @@ import java.time.LocalDate;
 @Table(name = "learner", uniqueConstraints = {
         @UniqueConstraint(name = "uk_learner_profile", columnNames = "profile_id")
 })
-public class Learner {
+public class Learner extends AuditableEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

@@ -14,7 +14,6 @@ CREATE TABLE account (
     city                 VARCHAR(80),
     province             VARCHAR(80),
     postal_code          VARCHAR(20),
-    principal            VARCHAR(120),
     account_status       VARCHAR(20)  NOT NULL CHECK (account_status IN ('ACTIVE', 'SUSPENDED')),
     created_at           TIMESTAMP(6) WITH TIME ZONE NOT NULL,
     last_login           TIMESTAMP(6) WITH TIME ZONE
@@ -27,7 +26,7 @@ CREATE TABLE profile (
     last_name      VARCHAR(80)  NOT NULL,
     contact_number VARCHAR(40),
     email_address  VARCHAR(120) NOT NULL,
-    password_hash  VARCHAR(100),
+    password       VARCHAR(100),
     role           VARCHAR(20)  NOT NULL CHECK (role IN ('SUPER_ADMIN', 'ADMIN', 'TEACHER', 'PARENT', 'LEARNER')),
     status         VARCHAR(20)  NOT NULL CHECK (status IN ('ACTIVE', 'SUSPENDED')),
     created_at     TIMESTAMP(6) WITH TIME ZONE NOT NULL,

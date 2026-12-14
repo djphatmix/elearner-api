@@ -1,5 +1,7 @@
 package ls.co.elearner.medicalrecord.entity;
 
+import ls.co.elearner.common.entity.AuditableEntity;
+
 import jakarta.persistence.*;
 import ls.co.elearner.learner.entity.Learner;
 import lombok.Getter;
@@ -13,7 +15,7 @@ import java.time.Instant;
 @Table(name = "medical_record", uniqueConstraints = {
         @UniqueConstraint(name = "uk_medical_record_learner", columnNames = "learner_id")
 })
-public class MedicalRecord {
+public class MedicalRecord extends AuditableEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -51,7 +53,5 @@ public class MedicalRecord {
     @Column(name = "medical_aid_number", length = 60)
     private String medicalAidNumber;
 
-    @Column(name = "updated_at", nullable = false)
-    private Instant updatedAt;
 
 }

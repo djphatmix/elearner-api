@@ -2,6 +2,8 @@ package ls.co.elearner.grade.service;
 
 import ls.co.elearner.account.entity.Account;
 import ls.co.elearner.account.service.AccountService;
+import ls.co.elearner.auth.security.AuthContext;
+import ls.co.elearner.auth.security.AuthenticatedUser;
 import ls.co.elearner.exception.ApiException;
 import ls.co.elearner.grade.dto.CreateGradeRequest;
 import ls.co.elearner.grade.dto.CreateGroupRequest;
@@ -10,6 +12,9 @@ import ls.co.elearner.grade.entity.Group;
 import ls.co.elearner.grade.repository.GradeRepository;
 import ls.co.elearner.grade.repository.GroupRepository;
 import ls.co.elearner.learner.repository.LearnerRepository;
+import ls.co.elearner.profile.enums.Role;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -45,6 +50,16 @@ class GradeServiceImplTest {
 
     @InjectMocks
     private GradeServiceImpl gradeService;
+
+    @BeforeEach
+    void setUpAuthContext() {
+        AuthContext.set(new AuthenticatedUser(1L, 4L, "admin@test", Role.ADMIN));
+    }
+
+    @AfterEach
+    void clearAuthContext() {
+        AuthContext.clear();
+    }
 
     @Test
     void createGradeAutoCreatesSameNamedGroup() {

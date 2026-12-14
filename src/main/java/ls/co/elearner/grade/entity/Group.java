@@ -1,5 +1,7 @@
 package ls.co.elearner.grade.entity;
 
+import ls.co.elearner.common.entity.AuditableEntity;
+
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -10,7 +12,7 @@ import java.time.Instant;
 @Setter
 @Entity
 @Table(name = "\"group\"", uniqueConstraints = @UniqueConstraint(name = "uk_group_grade_name", columnNames = {"grade_id", "name"}))
-public class Group {
+public class Group extends AuditableEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -23,9 +25,4 @@ public class Group {
     @Column(nullable = false, length = 80)
     private String name;
 
-    @Column(nullable = false)
-    private Instant createdAt;
-
-    @Column(nullable = false)
-    private Instant updatedAt;
 }

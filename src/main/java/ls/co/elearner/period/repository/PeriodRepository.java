@@ -2,6 +2,7 @@ package ls.co.elearner.period.repository;
 
 import java.time.LocalTime;
 import ls.co.elearner.period.entity.Period;
+import ls.co.elearner.period.entity.PeriodType;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -11,6 +12,8 @@ import java.util.List;
 public interface PeriodRepository extends JpaRepository<Period, Long> {
 
     List<Period> findByAccountId(Long accountId, Sort sort);
+
+    long countByAccountIdAndPeriodType(Long accountId, PeriodType periodType);
 
     @Query("select count(p) > 0 from Period p where p.accountId = :accountId "
             + "and p.startTime < :endTime and :startTime < p.endTime")

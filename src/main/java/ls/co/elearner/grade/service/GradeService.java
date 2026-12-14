@@ -2,6 +2,8 @@ package ls.co.elearner.grade.service;
 
 import ls.co.elearner.grade.dto.CreateGradeRequest;
 import ls.co.elearner.grade.dto.CreateGroupRequest;
+import ls.co.elearner.grade.dto.GradeListResponse;
+import ls.co.elearner.grade.dto.GradeResponse;
 import ls.co.elearner.grade.dto.UpdateGradeRequest;
 import ls.co.elearner.grade.entity.Grade;
 import ls.co.elearner.grade.entity.Group;
@@ -12,7 +14,13 @@ public interface GradeService {
 
     Grade createGrade(CreateGradeRequest request);
 
+    List<Grade> createGrades(Long accountId, List<String> names, List<String> skipped);
+
     List<Grade> listGrades(Long accountId);
+
+    GradeResponse toResponse(Grade grade);
+
+    GradeListResponse toListResponse(Grade grade);
 
     Grade getGrade(Long gradeId);
 

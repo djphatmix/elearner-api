@@ -27,7 +27,7 @@ public class ProfileUserDetails implements UserDetails {
 
     @Override
     public String getPassword() {
-        return profile.getPasswordHash();
+        return profile.getPassword();
     }
 
     @Override
