@@ -8,15 +8,18 @@ import ls.co.elearner.teacher.dto.TeacherListItemResponse;
 import ls.co.elearner.teacher.dto.TeacherResponse;
 import ls.co.elearner.teacher.dto.TeacherQualificationDto;
 import ls.co.elearner.teacher.dto.TeacherSpecialityDto;
+import ls.co.elearner.teacher.dto.TeacherSpecialitiesResponse;
 import ls.co.elearner.teacher.dto.TimetableEntryResponse;
 import ls.co.elearner.teacher.entity.Teacher;
 import ls.co.elearner.teacher.entity.TeacherClassAssignment;
 import ls.co.elearner.teacher.entity.TeacherQualification;
 import ls.co.elearner.teacher.entity.TeacherSpeciality;
-import ls.co.elearner.teacher.entity.TimetableEntry;
+import ls.co.elearner.timetable.entity.TimetableEntry;
 import org.springframework.data.domain.Page;
 
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public final class TeacherMapper {
 
@@ -70,25 +73,40 @@ public final class TeacherMapper {
                 speciality.getGrades().stream().map(Grade::getId).sorted().toList());
     }
 
-    public static TeacherClassAssignmentResponse toClassAssignmentResponse(TeacherClassAssignment assignment) {
+    public static TeacherSpecialitiesResponse toSpecialitiesResponse(Teacher teacher) {
+        return new TeacherSpecialitiesResponse(teacher.getId(),
+                teacher.getSpecialities().stream().map(TeacherMapper::toSpecialityDto).toList());
+    }
+
+    public static TeacherClassAssignmentResponse toClassAssignmentResponse(TeacherClassAssignment assignment, long learnerCount, boolean classTeacher) {
+        Grade grade = assignment.getGroup().getGrade();
         return new TeacherClassAssignmentResponse(
                 assignment.getTeacher().getId(),
                 assignment.getGroup().getId(),
                 assignment.getGroup().getName(),
-                assignment.getGroup().getGrade().getId(),
+                grade.getId(),
+                grade.getName(),
+                gradeLevelOf(grade.getName()),
                 assignment.getSubject().getId(),
-                assignment.getSubject().getName()
+                assignment.getSubject().getName(),
+                learnerCount,
+                classTeacher
         );
     }
 
+    /** The grade's numeric place in the school's order (e.g. 1 for "Grade 1"), parsed from its name, or 0 when the name has no number. */
+    private static int gradeLevelOf(String gradeName) {
+        Matcher matcher = Pattern.compile("\\d+").matcher(gradeName);
+        return matcher.find() ? Integer.parseInt(matcher.group()) : 0;
+    }
+
     public static TimetableEntryResponse toTimetableEntryResponse(TimetableEntry entry) {
-        TeacherClassAssignment assignment = entry.getClassAssignment();
         return new TimetableEntryResponse(
                 entry.getId(),
-                assignment.getGroup().getId(),
-                assignment.getGroup().getName(),
-                assignment.getSubject().getId(),
-                assignment.getSubject().getName(),
+                entry.getGroup().getId(),
+                entry.getGroup().getName(),
+                entry.getSubject().getId(),
+                entry.getSubject().getName(),
                 entry.getPeriod().getId(),
                 entry.getPeriod().getName(),
                 entry.getPeriod().getStartTime().toString(),

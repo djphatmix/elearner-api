@@ -19,4 +19,6 @@ public interface GroupRepository extends JpaRepository<Group, Long> {
     Optional<Group> findByIdAndGradeAccountId(Long id, Long accountId);
 
     boolean existsByGradeIdAndName(Long gradeId, String name);
+
+    long countByGradeAccountId(Long accountId);
 }

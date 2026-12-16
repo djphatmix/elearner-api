@@ -11,6 +11,7 @@ import ls.co.elearner.teacher.entity.Teacher;
 import ls.co.elearner.teacher.entity.TeacherQualification;
 import ls.co.elearner.teacher.entity.TeacherSpeciality;
 import ls.co.elearner.teacher.service.TeacherService;
+import ls.co.elearner.grade.service.GradeService;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,6 +46,9 @@ class TeacherControllerTest {
 
     @MockBean
     private TeacherService teacherService;
+
+    @MockBean
+    private GradeService gradeService;
 
     @Test
     void addTeacherReturnsCreated() throws Exception {

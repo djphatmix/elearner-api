@@ -1,6 +1,7 @@
 package ls.co.elearner.grade.entity;
 
 import ls.co.elearner.common.entity.AuditableEntity;
+import ls.co.elearner.teacher.entity.Teacher;
 
 import jakarta.persistence.*;
 import lombok.Getter;
@@ -24,5 +25,10 @@ public class Group extends AuditableEntity {
 
     @Column(nullable = false, length = 80)
     private String name;
+
+    /** The teacher responsible for this class overall, as opposed to one subject taught to it. Optional. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "class_teacher_id")
+    private Teacher classTeacher;
 
 }

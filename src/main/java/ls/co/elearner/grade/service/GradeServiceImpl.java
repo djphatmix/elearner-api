@@ -14,6 +14,8 @@ import ls.co.elearner.grade.mapper.GradeMapper;
 import ls.co.elearner.grade.repository.GradeRepository;
 import ls.co.elearner.grade.repository.GroupRepository;
 import ls.co.elearner.learner.repository.LearnerRepository;
+import ls.co.elearner.teacher.entity.Teacher;
+import ls.co.elearner.teacher.repository.TeacherRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,15 +35,18 @@ public class GradeServiceImpl implements GradeService {
     private final GroupRepository groupRepository;
     private final LearnerRepository learnerRepository;
     private final AccountService accountService;
+    private final TeacherRepository teacherRepository;
 
     public GradeServiceImpl(GradeRepository gradeRepository,
                             GroupRepository groupRepository,
                             LearnerRepository learnerRepository,
-                            AccountService accountService) {
+                            AccountService accountService,
+                            TeacherRepository teacherRepository) {
         this.gradeRepository = gradeRepository;
         this.groupRepository = groupRepository;
         this.learnerRepository = learnerRepository;
         this.accountService = accountService;
+        this.teacherRepository = teacherRepository;
     }
 
     @Override
@@ -154,6 +159,7 @@ public class GradeServiceImpl implements GradeService {
             grade.getGroups().removeIf(existing -> existing.getName().equals(grade.getName()));
         }
         Group group = GradeMapper.toGroup(grade, name);
+        group.setClassTeacher(resolveClassTeacher(request.classTeacherId(), grade));
         grade.getGroups().add(group);
         grade.setMultiGrouped(true);
         return groupRepository.save(group);
@@ -168,6 +174,7 @@ public class GradeServiceImpl implements GradeService {
             ensureGroupNameAvailable(gradeId, name);
         }
         group.setName(name);
+        group.setClassTeacher(resolveClassTeacher(request.classTeacherId(), group.getGrade()));
         return group;
     }
 
@@ -219,5 +226,14 @@ public class GradeServiceImpl implements GradeService {
         if (groupRepository.existsByGradeIdAndName(gradeId, name)) {
             throw new ApiException("Group with name " + name + " already exists in this grade", HttpStatus.CONFLICT);
         }
+    }
+
+    /** Resolves a class-teacher id to a teacher of the grade's account, or null to clear the class teacher. */
+    private Teacher resolveClassTeacher(Long classTeacherId, Grade grade) {
+        if (classTeacherId == null) {
+            return null;
+        }
+        return teacherRepository.findByIdAndProfileAccountId(classTeacherId, grade.getAccount().getId())
+                .orElseThrow(() -> new ApiException("Teacher with id " + classTeacherId + " not found", HttpStatus.NOT_FOUND));
     }
 }

@@ -2,8 +2,11 @@ package ls.co.elearner.teacher.service;
 
 import ls.co.elearner.account.entity.Account;
 import ls.co.elearner.auth.security.AuthenticatedUser;
+import ls.co.elearner.grade.entity.Group;
 import ls.co.elearner.profile.enums.Role;
-import ls.co.elearner.teacher.repository.TimetableEntryRepository;
+import ls.co.elearner.subject.entity.Subject;
+import ls.co.elearner.timetable.entity.TimetableEntry;
+import ls.co.elearner.timetable.repository.TimetableEntryRepository;
 import org.springframework.http.HttpStatus;
 import ls.co.elearner.account.service.AccountService;
 import ls.co.elearner.exception.ApiException;
@@ -16,6 +19,7 @@ import ls.co.elearner.teacher.dto.CreateTeacherRequest;
 import ls.co.elearner.teacher.dto.TeacherQualificationDto;
 import ls.co.elearner.teacher.dto.UpdateTeacherRequest;
 import ls.co.elearner.teacher.entity.Teacher;
+import ls.co.elearner.teacher.entity.TeacherClassAssignment;
 import ls.co.elearner.teacher.entity.TeacherQualification;
 import ls.co.elearner.teacher.repository.TeacherRepository;
 import org.junit.jupiter.api.Test;
@@ -97,9 +101,38 @@ class TeacherServiceImplTest {
     }
 
     @Test
+    void ownClassAssignmentsDeduplicateByClassAndSubjectFromTimetable() {
+        Teacher teacher = teacherWithProfile(18L);
+        when(teacherRepository.findByProfileId(18L)).thenReturn(Optional.of(teacher));
+
+        Group group = new Group();
+        group.setId(10L);
+        Subject subject = new Subject();
+        subject.setId(5L);
+
+        TimetableEntry mondayLesson = new TimetableEntry();
+        mondayLesson.setGroup(group);
+        mondayLesson.setSubject(subject);
+        TimetableEntry tuesdayLesson = new TimetableEntry();
+        tuesdayLesson.setGroup(group);
+        tuesdayLesson.setSubject(subject);
+
+        when(timetableEntryRepository.findByTeacherProfileIdOrderByPeriodStartTimeAsc(18L))
+                .thenReturn(List.of(mondayLesson, tuesdayLesson));
+        AuthenticatedUser caller = new AuthenticatedUser(18L, 4L, "t@x.test", Role.TEACHER);
+
+        List<TeacherClassAssignment> assignments = teacherService.getOwnClassAssignments(18L, caller);
+
+        assertEquals(1, assignments.size());
+        assertSame(group, assignments.get(0).getGroup());
+        assertSame(subject, assignments.get(0).getSubject());
+        assertSame(teacher, assignments.get(0).getTeacher());
+    }
+
+    @Test
     void ownTimetableAllowsAdmin() {
         when(teacherRepository.findByProfileId(18L)).thenReturn(Optional.of(teacherWithProfile(18L)));
-        when(timetableEntryRepository.findByClassAssignmentTeacherProfileIdOrderByPeriodStartTimeAsc(18L))
+        when(timetableEntryRepository.findByTeacherProfileIdOrderByPeriodStartTimeAsc(18L))
                 .thenReturn(List.of());
         AuthenticatedUser caller = new AuthenticatedUser(1L, 1L, "admin@x.test", Role.ADMIN);
 

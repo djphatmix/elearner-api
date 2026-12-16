@@ -48,6 +48,7 @@ public final class GradeMapper {
     }
 
     public static GroupResponse toGroupResponse(Group group, long learnerCount) {
-        return new GroupResponse(group.getId(), group.getGrade().getId(), group.getName(), learnerCount);
+        Long classTeacherId = group.getClassTeacher() != null ? group.getClassTeacher().getId() : null;
+        return new GroupResponse(group.getId(), group.getGrade().getId(), group.getName(), learnerCount, classTeacherId);
     }
 }

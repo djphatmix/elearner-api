@@ -5,6 +5,8 @@ import ls.co.elearner.account.entity.Account;
 import static ls.co.elearner.util.UpdateUtils.setIfPresent;
 
 import ls.co.elearner.account.service.AccountService;
+import ls.co.elearner.activity.service.ActivityActor;
+import ls.co.elearner.activity.service.ActivityService;
 import ls.co.elearner.exception.ApiException;
 import ls.co.elearner.grade.entity.Group;
 import ls.co.elearner.grade.service.GradeService;
@@ -26,7 +28,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 @Service
@@ -37,17 +42,23 @@ public class LearnerServiceImpl implements LearnerService {
     private final ProfileService profileService;
     private final AccountService accountService;
     private final GradeService gradeService;
+    private final ActivityService activityService;
+    private final ActivityActor activityActor;
 
     public LearnerServiceImpl(LearnerRepository learnerRepository,
                               LearnerGroupAllocationRepository learnerGroupAllocationRepository,
                               ProfileService profileService,
                               AccountService accountService,
-                              GradeService gradeService) {
+                              GradeService gradeService,
+                              ActivityService activityService,
+                              ActivityActor activityActor) {
         this.learnerRepository = learnerRepository;
         this.learnerGroupAllocationRepository = learnerGroupAllocationRepository;
         this.profileService = profileService;
         this.accountService = accountService;
         this.gradeService = gradeService;
+        this.activityService = activityService;
+        this.activityActor = activityActor;
     }
 
     @Override
@@ -113,11 +124,25 @@ public class LearnerServiceImpl implements LearnerService {
     @Override
     @Transactional
     public void allocateLearners(AllocateLearnersRequest allocateLearnersRequest) {
+        Map<Long, Integer> allocatedPerGroup = new LinkedHashMap<>();
+        Map<Long, String> groupNames = new HashMap<>();
+        Long accountId = null;
         for (AllocateLearnersRequest.LearnerAllocation allocation : allocateLearnersRequest.allocations()) {
             Learner learner = getLearner(allocation.learnerId());
-            assignToGroup(learner, allocation.groupId(), learner.getProfile().getAccount().getId(),
+            accountId = learner.getProfile().getAccount().getId();
+            Group group = assignToGroup(learner, allocation.groupId(), accountId,
                     allocateLearnersRequest.performedBy());
             learnerRepository.save(learner);
+            if (group != null) {
+                allocatedPerGroup.merge(group.getId(), 1, Integer::sum);
+                groupNames.put(group.getId(), group.getName());
+            }
+        }
+        String actor = activityActor.currentUserName();
+        for (Map.Entry<Long, Integer> entry : allocatedPerGroup.entrySet()) {
+            activityService.record(accountId, actor,
+                    "allocated " + entry.getValue() + " learner(s) to " + groupNames.get(entry.getKey()),
+                    null);
         }
     }
 
@@ -160,13 +185,13 @@ public class LearnerServiceImpl implements LearnerService {
      * Single path for assigning a learner to a group, so ownership validation and the
      * allocation history trail stay consistent.
      */
-    private void assignToGroup(Learner learner, Long groupId, Long accountId,
-                               String performedBy) {
+    private Group assignToGroup(Learner learner, Long groupId, Long accountId,
+                                String performedBy) {
         Group newGroup = resolveGroup(groupId, accountId);
         Group previousGroup = learner.getGroup();
         Long previousGroupId = previousGroup == null ? null : previousGroup.getId();
         if (Objects.equals(previousGroupId, groupId)) {
-            return;
+            return null;
         }
 
         learner.setGroup(newGroup);
@@ -178,6 +203,7 @@ public class LearnerServiceImpl implements LearnerService {
         learnerGroupAllocation.setPerformedBy(blankToNull(performedBy));
         learnerGroupAllocation.setAllocatedAt(Instant.now());
         learnerGroupAllocationRepository.save(learnerGroupAllocation);
+        return newGroup;
     }
 
     private static String blankToNull(String value) {

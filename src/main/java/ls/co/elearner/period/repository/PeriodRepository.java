@@ -8,10 +8,13 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import java.util.List;
+import java.util.Optional;
 
 public interface PeriodRepository extends JpaRepository<Period, Long> {
 
     List<Period> findByAccountId(Long accountId, Sort sort);
+
+    Optional<Period> findByIdAndAccountId(Long id, Long accountId);
 
     long countByAccountIdAndPeriodType(Long accountId, PeriodType periodType);
 

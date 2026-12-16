@@ -1,4 +1,4 @@
-package ls.co.elearner.teacher.entity;
+package ls.co.elearner.timetable.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -11,7 +11,10 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
+import ls.co.elearner.grade.entity.Group;
 import ls.co.elearner.period.entity.Period;
+import ls.co.elearner.subject.entity.Subject;
+import ls.co.elearner.teacher.entity.Teacher;
 
 @Getter
 @Setter
@@ -24,8 +27,17 @@ public class TimetableEntry {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "teacher_class_assignment_id", nullable = false)
-    private TeacherClassAssignment classAssignment;
+    @JoinColumn(name = "group_id", nullable = false)
+    private Group group;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "subject_id", nullable = false)
+    private Subject subject;
+
+    /** Unset until a teacher is allocated to this class and subject; the lesson still stands without one. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "teacher_id")
+    private Teacher teacher;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "period_id", nullable = false)

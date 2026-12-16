@@ -5,7 +5,11 @@ public record TeacherClassAssignmentResponse(
         Long classId,
         String classLabel,
         Long gradeId,
+        String gradeName,
+        int gradeLevel,
         Long subjectId,
-        String subjectName
+        String subjectName,
+        long learnerCount,
+        boolean classTeacher
 ) {
 }

@@ -4,6 +4,7 @@ public record GroupResponse(
         Long id,
         Long gradeId,
         String name,
-        long learnerCount
+        long learnerCount,
+        Long classTeacherId
 ) {
 }

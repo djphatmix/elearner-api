@@ -11,7 +11,7 @@ import ls.co.elearner.teacher.entity.Teacher;
 import ls.co.elearner.teacher.entity.TeacherClassAssignment;
 import ls.co.elearner.teacher.entity.TeacherQualification;
 import ls.co.elearner.teacher.entity.TeacherSpeciality;
-import ls.co.elearner.teacher.entity.TimetableEntry;
+import ls.co.elearner.timetable.entity.TimetableEntry;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -38,6 +38,8 @@ public interface TeacherService {
     List<TeacherQualification> replaceQualifications(Long teacherId, List<TeacherQualificationDto> requests);
 
     List<TeacherSpeciality> getSpecialities(Long teacherId);
+
+    List<Teacher> getSpecialitiesForAccount(Long accountId);
 
     List<TeacherSpeciality> replaceSpecialities(Long teacherId, List<TeacherSpecialityDto> requests);
 

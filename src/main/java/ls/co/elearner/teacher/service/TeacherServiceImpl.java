@@ -19,9 +19,9 @@ import ls.co.elearner.teacher.entity.Teacher;
 import ls.co.elearner.teacher.entity.TeacherClassAssignment;
 import ls.co.elearner.teacher.entity.TeacherQualification;
 import ls.co.elearner.teacher.entity.TeacherSpeciality;
-import ls.co.elearner.teacher.entity.TimetableEntry;
 import ls.co.elearner.teacher.repository.TeacherRepository;
-import ls.co.elearner.teacher.repository.TimetableEntryRepository;
+import ls.co.elearner.timetable.entity.TimetableEntry;
+import ls.co.elearner.timetable.repository.TimetableEntryRepository;
 import ls.co.elearner.util.UpdateUtils;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -30,8 +30,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+
+import ls.co.elearner.activity.service.ActivityActor;
+import ls.co.elearner.activity.service.ActivityService;
 
 @Service
 public class TeacherServiceImpl implements TeacherService {
@@ -43,6 +48,8 @@ public class TeacherServiceImpl implements TeacherService {
     private final GroupRepository groupRepository;
     private final SubjectRepository subjectRepository;
     private final TimetableEntryRepository timetableEntryRepository;
+    private final ActivityService activityService;
+    private final ActivityActor activityActor;
 
     public TeacherServiceImpl(TeacherRepository teacherRepository,
                               ProfileService profileService,
@@ -50,7 +57,11 @@ public class TeacherServiceImpl implements TeacherService {
                               GradeRepository gradeRepository,
                               GroupRepository groupRepository,
                               SubjectRepository subjectRepository,
-                              TimetableEntryRepository timetableEntryRepository) {
+                              TimetableEntryRepository timetableEntryRepository,
+                              ActivityService activityService,
+                              ActivityActor activityActor) {
+        this.activityService = activityService;
+        this.activityActor = activityActor;
         this.timetableEntryRepository = timetableEntryRepository;
         this.teacherRepository = teacherRepository;
         this.profileService = profileService;
@@ -166,6 +177,12 @@ public class TeacherServiceImpl implements TeacherService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<Teacher> getSpecialitiesForAccount(Long accountId) {
+        return teacherRepository.findAllByProfileAccountId(accountId);
+    }
+
+    @Override
     @Transactional
     public List<TeacherSpeciality> replaceSpecialities(Long teacherId, List<TeacherSpecialityDto> requests) {
         Teacher teacher = getTeacher(teacherId);
@@ -184,14 +201,28 @@ public class TeacherServiceImpl implements TeacherService {
     @Transactional(readOnly = true)
     public List<TeacherClassAssignment> getOwnClassAssignments(Long profileId, AuthenticatedUser caller) {
         Teacher teacher = requireAccessibleTeacher(profileId, caller);
-        return List.copyOf(teacher.getClassAssignments());
+        // A teacher's classes come from their timetable lessons (class + subject), not a separately
+        // maintained assignment table: there is no screen to set that table, but every lesson is real.
+        List<TimetableEntry> lessons = timetableEntryRepository.findByTeacherProfileIdOrderByPeriodStartTimeAsc(profileId);
+        Map<String, TeacherClassAssignment> byClassAndSubject = new LinkedHashMap<>();
+        for (TimetableEntry lesson : lessons) {
+            String key = lesson.getGroup().getId() + ":" + lesson.getSubject().getId();
+            byClassAndSubject.computeIfAbsent(key, ignored -> {
+                TeacherClassAssignment assignment = new TeacherClassAssignment();
+                assignment.setTeacher(teacher);
+                assignment.setGroup(lesson.getGroup());
+                assignment.setSubject(lesson.getSubject());
+                return assignment;
+            });
+        }
+        return List.copyOf(byClassAndSubject.values());
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<TimetableEntry> getOwnTimetable(Long profileId, AuthenticatedUser caller) {
         Teacher teacher = requireAccessibleTeacher(profileId, caller);
-        return timetableEntryRepository.findByClassAssignmentTeacherProfileIdOrderByPeriodStartTimeAsc(teacher.getProfile().getId());
+        return timetableEntryRepository.findByTeacherProfileIdOrderByPeriodStartTimeAsc(teacher.getProfile().getId());
     }
 
     @Override
@@ -239,7 +270,11 @@ public class TeacherServiceImpl implements TeacherService {
             teacher.getClassAssignments().add(assignment);
         }
 
-        return List.copyOf(teacherRepository.save(teacher).getClassAssignments());
+        Teacher saved = teacherRepository.save(teacher);
+        String teacherName = saved.getProfile().getFirstName() + " " + saved.getProfile().getLastName();
+        activityService.record(accountId, activityActor.currentUserName(),
+                "assigned " + requests.size() + " subjects to " + teacherName.trim(), null);
+        return List.copyOf(saved.getClassAssignments());
     }
 
     private void applyQualifications(Teacher teacher, List<TeacherQualificationDto> dtos) {

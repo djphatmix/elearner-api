@@ -14,6 +14,7 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
 import ls.co.elearner.learner.entity.Learner;
+import ls.co.elearner.timetable.entity.TimetableEntry;
 
 import java.time.LocalDate;
 

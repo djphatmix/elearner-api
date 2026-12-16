@@ -13,6 +13,7 @@ import ls.co.elearner.grade.repository.GradeRepository;
 import ls.co.elearner.grade.repository.GroupRepository;
 import ls.co.elearner.learner.repository.LearnerRepository;
 import ls.co.elearner.profile.enums.Role;
+import ls.co.elearner.teacher.repository.TeacherRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -49,6 +50,9 @@ class GradeServiceImplTest {
 
     @Mock
     private AccountService accountService;
+
+    @Mock
+    private TeacherRepository teacherRepository;
 
     @InjectMocks
     private GradeServiceImpl gradeService;
@@ -205,7 +209,7 @@ class GradeServiceImplTest {
         when(groupRepository.existsByGradeIdAndName(10L, "1A")).thenReturn(false);
         when(groupRepository.save(any(Group.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        gradeService.addGroup(10L, new CreateGroupRequest("1A"));
+        gradeService.addGroup(10L, new CreateGroupRequest("1A", null));
 
         assertTrue(grade.isMultiGrouped());
         assertEquals(1, grade.getGroups().size());
@@ -226,7 +230,7 @@ class GradeServiceImplTest {
         when(groupRepository.existsByGradeIdAndName(10L, "1A")).thenReturn(false);
         when(groupRepository.save(any(Group.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        gradeService.addGroup(10L, new CreateGroupRequest("1A"));
+        gradeService.addGroup(10L, new CreateGroupRequest("1A", null));
 
         assertTrue(grade.isMultiGrouped());
         assertEquals(1, grade.getGroups().size());
@@ -241,7 +245,7 @@ class GradeServiceImplTest {
         when(groupRepository.existsByGradeIdAndName(10L, "1A")).thenReturn(true);
 
         ApiException ex = assertThrows(ApiException.class,
-                () -> gradeService.addGroup(10L, new CreateGroupRequest("1A")));
+                () -> gradeService.addGroup(10L, new CreateGroupRequest("1A", null)));
 
         assertEquals(HttpStatus.CONFLICT, ex.getHttpStatus());
         verify(groupRepository, never()).save(any(Group.class));
