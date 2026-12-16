@@ -94,6 +94,7 @@ Pass one request DTO into a service method when several fields belong to one act
 - Only comment code that needs a bit of clarification. Do not comment obvious code. Do **not** add a Javadoc or comment above any type declaration (class, record, enum, or interface), and do **not** add Javadoc or comments inside an interface (above the interface itself or above any of its method declarations); the type and method names should be self-explanatory.
 - Place private helper methods at the end of the class, after all public and package-private methods.
 - Do not call `.trim()` on request payload fields. `config/StringSanitizer.java` trims every incoming string and converts blank values to null before they reach the service, so the service can use the value as received.
+- Partial updates: always use `ls.co.elearner.util.UpdateUtils.setIfPresent(value, setter)` instead of writing `if (value != null) { entity.setX(value); }` blocks. Pass the setter as a method reference (for example `profile::setFirstName`). When the update needs extra logic (such as the email uniqueness check), wrap that logic in a lambda passed as the setter. `TeacherServiceImpl.updateTeacher` is the reference example.
 - Keep changes focused. Do not reformat or rename unrelated code.
 - Make only the changes that were requested. Do not add features, options or refactoring that the request did not ask for. If a requirement has a gap or an unclear choice, ask the user before deciding; do not assume.
 

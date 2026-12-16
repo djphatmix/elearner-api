@@ -1,12 +1,17 @@
 package ls.co.elearner.teacher.service;
 
+import ls.co.elearner.auth.security.AuthenticatedUser;
 import ls.co.elearner.teacher.dto.CreateTeacherRequest;
 import ls.co.elearner.teacher.dto.TeacherClassAssignmentRequest;
-import ls.co.elearner.teacher.dto.TeacherClassAssignmentResponse;
-import ls.co.elearner.teacher.dto.TeacherDetailResponse;
+import ls.co.elearner.teacher.dto.TeacherQualificationDto;
+import ls.co.elearner.teacher.dto.TeacherSpecialityDto;
 import ls.co.elearner.teacher.dto.UpdatePersonalDetailsRequest;
 import ls.co.elearner.teacher.dto.UpdateTeacherRequest;
 import ls.co.elearner.teacher.entity.Teacher;
+import ls.co.elearner.teacher.entity.TeacherClassAssignment;
+import ls.co.elearner.teacher.entity.TeacherQualification;
+import ls.co.elearner.teacher.entity.TeacherSpeciality;
+import ls.co.elearner.teacher.entity.TimetableEntry;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -20,16 +25,32 @@ public interface TeacherService {
 
     Teacher getTeacher(Long teacherId);
 
-    TeacherDetailResponse getTeacherDetails(Long teacherId);
+    Teacher getTeacherDetails(Long teacherId);
 
-    TeacherDetailResponse updateTeacher(Long teacherId, UpdateTeacherRequest updateTeacherRequest);
+    Teacher updateTeacher(Long teacherId, UpdateTeacherRequest updateTeacherRequest);
 
-    TeacherDetailResponse updatePersonalDetails(Long teacherId, UpdatePersonalDetailsRequest request);
+    Teacher updatePersonalDetails(Long teacherId, UpdatePersonalDetailsRequest request);
 
-    List<TeacherClassAssignmentResponse> getClassAssignments(Long teacherId);
+    List<TeacherQualification> getQualifications(Long teacherId);
 
-    List<TeacherClassAssignmentResponse> replaceClassAssignments(Long teacherId,
-                                                                 List<TeacherClassAssignmentRequest> requests);
+    TeacherQualification addQualification(Long teacherId, TeacherQualificationDto request);
+
+    List<TeacherQualification> replaceQualifications(Long teacherId, List<TeacherQualificationDto> requests);
+
+    List<TeacherSpeciality> getSpecialities(Long teacherId);
+
+    List<TeacherSpeciality> replaceSpecialities(Long teacherId, List<TeacherSpecialityDto> requests);
+
+    List<TeacherClassAssignment> getClassAssignments(Long teacherId);
+
+    List<TeacherClassAssignment> getOwnClassAssignments(Long profileId, AuthenticatedUser caller);
+
+    List<TimetableEntry> getOwnTimetable(Long profileId, AuthenticatedUser caller);
+
+    Teacher getTeacherByProfile(Long profileId, AuthenticatedUser caller);
+
+    List<TeacherClassAssignment> replaceClassAssignments(Long teacherId,
+                                                         List<TeacherClassAssignmentRequest> requests);
 
     void deleteTeacher(Long teacherId);
 }

@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Optional;
 
 @Service
@@ -79,7 +80,7 @@ public class ProfileServiceImpl implements ProfileService {
 
     @Override
     @Transactional
-    public Profile updateProfile(Long profileId, String firstName, String lastName, String contactNumber, String emailAddress) {
+    public Profile updateProfile(Long profileId, String firstName, String lastName, String contactNumber, String emailAddress, LocalDate dateOfBirth) {
         Profile profile = getProfile(profileId);
         String normalisedEmailAddress = normaliseEmailAddress(emailAddress);
         if (!normalisedEmailAddress.equalsIgnoreCase(profile.getEmailAddress())) {
@@ -89,6 +90,7 @@ public class ProfileServiceImpl implements ProfileService {
         profile.setLastName(lastName);
         profile.setContactNumber(contactNumber);
         profile.setEmailAddress(normalisedEmailAddress);
+        profile.setDateOfBirth(dateOfBirth);
         return profileRepository.save(profile);
     }
 
@@ -105,11 +107,23 @@ public class ProfileServiceImpl implements ProfileService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Page<Profile> getProfilesByAccount(Long accountId, Pageable pageable) {
+        return profileRepository.findByAccountId(accountId, pageable);
+    }
+
+    @Override
     @Transactional
     public Profile createProfile(Account account, FirstAdministratorRequest firstAdministratorRequest, Role role, Instant createdAt) {
+        return createProfile(account, firstAdministratorRequest, role, createdAt, null);
+    }
+
+    @Override
+    @Transactional
+    public Profile createProfile(Account account, FirstAdministratorRequest firstAdministratorRequest, Role role, Instant createdAt, LocalDate dateOfBirth) {
         String normalisedEmailAddress = normaliseEmailAddress(firstAdministratorRequest.emailAddress());
         Profile administratorProfile = ProfileMapper.toAdministratorEntity(
-                firstAdministratorRequest, account, normalisedEmailAddress, role, createdAt);
+                firstAdministratorRequest, account, normalisedEmailAddress, role, createdAt, dateOfBirth);
         return profileRepository.save(administratorProfile);
     }
 

@@ -12,7 +12,6 @@ public record UpdateLearnerRequest(
         @Size(max = 40) String contactNumber,
         Gender gender,
         LocalDate dateOfBirth,
-        @Size(max = 200000) String photo,
         Long groupId,
         @Size(max = 120) String performedBy
 ) {

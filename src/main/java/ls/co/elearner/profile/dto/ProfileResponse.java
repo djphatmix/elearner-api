@@ -4,6 +4,7 @@ import ls.co.elearner.account.enums.AccountStatus;
 import ls.co.elearner.profile.enums.Role;
 
 import java.time.Instant;
+import java.time.LocalDate;
 
 public record ProfileResponse(
         Long id,
@@ -15,6 +16,7 @@ public record ProfileResponse(
         Role role,
         AccountStatus status,
         Instant createdAt,
-        Instant lastLogin
+        Instant lastLogin,
+        LocalDate dateOfBirth
 ) {
 }

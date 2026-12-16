@@ -4,7 +4,6 @@ import ls.co.elearner.learner.enums.Gender;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.List;
 
 public record TeacherDetailResponse(
         Long id,
@@ -21,8 +20,6 @@ public record TeacherDetailResponse(
         String contactNumber,
         String address,
         String photo,
-        List<TeacherQualificationDto> qualifications,
-        List<TeacherSpecialityDto> specialities,
         Instant creationDate,
         String createdBy
 ) {

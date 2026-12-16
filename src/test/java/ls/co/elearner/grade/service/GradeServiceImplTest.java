@@ -26,6 +26,8 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -69,11 +71,26 @@ class GradeServiceImplTest {
         when(gradeRepository.existsByAccountIdAndName(1L, "1")).thenReturn(false);
         when(gradeRepository.save(any(Grade.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        Grade grade = gradeService.createGrade(new CreateGradeRequest(1L, "1"));
+        Grade grade = gradeService.createGrade(new CreateGradeRequest(1L, "1", false));
 
         assertEquals("1", grade.getName());
+        assertFalse(grade.isMultiGrouped());
         assertEquals(1, grade.getGroups().size());
         assertEquals("1", grade.getGroups().get(0).getName());
+    }
+
+    @Test
+    void createMultiGroupedGradeHasNoDefaultGroup() {
+        Account account = new Account();
+        account.setId(1L);
+        when(accountService.getAccount(1L)).thenReturn(account);
+        when(gradeRepository.existsByAccountIdAndName(1L, "1")).thenReturn(false);
+        when(gradeRepository.save(any(Grade.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Grade grade = gradeService.createGrade(new CreateGradeRequest(1L, "1", true));
+
+        assertTrue(grade.isMultiGrouped());
+        assertEquals(0, grade.getGroups().size());
     }
 
     @Test
@@ -88,6 +105,19 @@ class GradeServiceImplTest {
         when(groupRepository.findByGradeIdOrderByNameAsc(10L)).thenReturn(List.of(group));
 
         List<Group> groups = gradeService.listGroups(10L);
+
+        assertEquals(1, groups.size());
+        assertEquals("1A", groups.get(0).getName());
+    }
+
+    @Test
+    void listGroupsForAccountReturnsGroupsAcrossGrades() {
+        Group group = new Group();
+        group.setId(20L);
+        group.setName("1A");
+        when(groupRepository.findByGradeAccountIdOrderByGradeNameAscNameAsc(5L)).thenReturn(List.of(group));
+
+        List<Group> groups = gradeService.listGroupsForAccount(5L);
 
         assertEquals(1, groups.size());
         assertEquals("1A", groups.get(0).getName());
@@ -111,7 +141,7 @@ class GradeServiceImplTest {
         when(gradeRepository.existsByAccountIdAndName(1L, "1")).thenReturn(true);
 
         ApiException ex = assertThrows(ApiException.class,
-                () -> gradeService.createGrade(new CreateGradeRequest(1L, "1")));
+                () -> gradeService.createGrade(new CreateGradeRequest(1L, "1", false)));
 
         assertEquals(HttpStatus.CONFLICT, ex.getHttpStatus());
         verify(gradeRepository, never()).save(any(Grade.class));
@@ -135,6 +165,28 @@ class GradeServiceImplTest {
     }
 
     @Test
+    void deleteLastGroupResetsMultiGrouped() {
+        Grade grade = new Grade();
+        grade.setId(10L);
+        grade.setName("1");
+        grade.setMultiGrouped(true);
+        Group group = new Group();
+        group.setId(20L);
+        group.setName("1A");
+        group.setGrade(grade);
+        grade.getGroups().add(group);
+        when(groupRepository.findByIdAndGradeId(20L, 10L)).thenReturn(Optional.of(group));
+        when(learnerRepository.existsByGroupId(20L)).thenReturn(false);
+
+        gradeService.deleteGroup(10L, 20L);
+
+        assertFalse(grade.isMultiGrouped());
+        assertEquals(1, grade.getGroups().size());
+        assertEquals("1", grade.getGroups().get(0).getName());
+        verify(groupRepository).delete(group);
+    }
+
+    @Test
     void getGroupForAccountNotFoundWhenOutsideSchool() {
         when(groupRepository.findByIdAndGradeAccountId(anyLong(), anyLong())).thenReturn(Optional.empty());
 
@@ -142,6 +194,43 @@ class GradeServiceImplTest {
                 () -> gradeService.getGroupForAccount(20L, 2L));
 
         assertEquals(HttpStatus.NOT_FOUND, ex.getHttpStatus());
+    }
+
+    @Test
+    void addGroupMarksGradeAsMultiGrouped() {
+        Grade grade = new Grade();
+        grade.setId(10L);
+        grade.setName("1");
+        when(gradeRepository.findById(10L)).thenReturn(Optional.of(grade));
+        when(groupRepository.existsByGradeIdAndName(10L, "1A")).thenReturn(false);
+        when(groupRepository.save(any(Group.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        gradeService.addGroup(10L, new CreateGroupRequest("1A"));
+
+        assertTrue(grade.isMultiGrouped());
+        assertEquals(1, grade.getGroups().size());
+        assertEquals("1A", grade.getGroups().get(0).getName());
+    }
+
+    @Test
+    void addFirstClassReplacesDefaultGroup() {
+        Grade grade = new Grade();
+        grade.setId(10L);
+        grade.setName("1");
+        Group defaultGroup = new Group();
+        defaultGroup.setId(19L);
+        defaultGroup.setName("1");
+        defaultGroup.setGrade(grade);
+        grade.getGroups().add(defaultGroup);
+        when(gradeRepository.findById(10L)).thenReturn(Optional.of(grade));
+        when(groupRepository.existsByGradeIdAndName(10L, "1A")).thenReturn(false);
+        when(groupRepository.save(any(Group.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        gradeService.addGroup(10L, new CreateGroupRequest("1A"));
+
+        assertTrue(grade.isMultiGrouped());
+        assertEquals(1, grade.getGroups().size());
+        assertEquals("1A", grade.getGroups().get(0).getName());
     }
 
     @Test

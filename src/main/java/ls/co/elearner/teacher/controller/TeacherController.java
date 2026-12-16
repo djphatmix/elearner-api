@@ -1,12 +1,17 @@
 package ls.co.elearner.teacher.controller;
 
 import jakarta.validation.Valid;
+import ls.co.elearner.auth.security.AuthContext;
+import ls.co.elearner.auth.security.AuthenticatedUser;
 import ls.co.elearner.teacher.dto.CreateTeacherRequest;
 import ls.co.elearner.teacher.dto.TeacherClassAssignmentRequest;
 import ls.co.elearner.teacher.dto.TeacherClassAssignmentResponse;
 import ls.co.elearner.teacher.dto.TeacherDetailResponse;
 import ls.co.elearner.teacher.dto.TeacherListItemResponse;
+import ls.co.elearner.teacher.dto.TeacherQualificationDto;
 import ls.co.elearner.teacher.dto.TeacherResponse;
+import ls.co.elearner.teacher.dto.TeacherSpecialityDto;
+import ls.co.elearner.teacher.dto.TimetableEntryResponse;
 import ls.co.elearner.teacher.dto.UpdatePersonalDetailsRequest;
 import ls.co.elearner.teacher.dto.UpdateTeacherRequest;
 import ls.co.elearner.teacher.mapper.TeacherMapper;
@@ -47,31 +52,95 @@ public class TeacherController {
 
     @GetMapping("/{id}")
     public TeacherDetailResponse getTeacher(@PathVariable Long id) {
-        return teacherService.getTeacherDetails(id);
+        return TeacherMapper.toDetailResponse(teacherService.getTeacherDetails(id));
     }
 
     @PutMapping("/{id}")
     public TeacherDetailResponse updateTeacher(@PathVariable Long id,
                               @Valid @RequestBody UpdateTeacherRequest updateTeacherRequest) {
-        return teacherService.updateTeacher(id, updateTeacherRequest);
+        return TeacherMapper.toDetailResponse(teacherService.updateTeacher(id, updateTeacherRequest));
     }
 
     @PutMapping("/{id}/personal")
     public TeacherDetailResponse updatePersonalDetails(@PathVariable Long id,
                                                        @Valid @RequestBody UpdatePersonalDetailsRequest request) {
-        return teacherService.updatePersonalDetails(id, request);
+        return TeacherMapper.toDetailResponse(teacherService.updatePersonalDetails(id, request));
+    }
+
+    @GetMapping("/by-profile/{profileId}")
+    public TeacherDetailResponse getTeacherByProfile(@PathVariable Long profileId) {
+        return TeacherMapper.toDetailResponse(teacherService.getTeacherByProfile(profileId, AuthContext.get()));
+    }
+
+    @GetMapping("/{profileId}/classes")
+    public List<TeacherClassAssignmentResponse> getOwnClassAssignments(@PathVariable Long profileId) {
+        AuthenticatedUser caller = AuthContext.get();
+        return teacherService.getOwnClassAssignments(profileId, caller).stream()
+                .map(TeacherMapper::toClassAssignmentResponse)
+                .toList();
+    }
+
+    @GetMapping("/{profileId}/timetable")
+    public List<TimetableEntryResponse> getOwnTimetable(@PathVariable Long profileId) {
+        AuthenticatedUser caller = AuthContext.get();
+        return teacherService.getOwnTimetable(profileId, caller).stream()
+                .map(TeacherMapper::toTimetableEntryResponse)
+                .toList();
     }
 
     @GetMapping("/{id}/class-assignments")
     public List<TeacherClassAssignmentResponse> getClassAssignments(@PathVariable Long id) {
-        return teacherService.getClassAssignments(id);
+        return teacherService.getClassAssignments(id).stream()
+                .map(TeacherMapper::toClassAssignmentResponse)
+                .toList();
+    }
+
+    @GetMapping("/{id}/qualifications")
+    public List<TeacherQualificationDto> getQualifications(@PathVariable Long id) {
+        return teacherService.getQualifications(id).stream()
+                .map(TeacherMapper::toQualificationDto)
+                .toList();
+    }
+
+    @PostMapping("/{id}/qualifications")
+    @ResponseStatus(HttpStatus.CREATED)
+    public TeacherQualificationDto addQualification(@PathVariable Long id,
+                                                    @Valid @RequestBody TeacherQualificationDto request) {
+        return TeacherMapper.toQualificationDto(teacherService.addQualification(id, request));
+    }
+
+    @PutMapping("/{id}/qualifications")
+    public List<TeacherQualificationDto> replaceQualifications(
+            @PathVariable Long id,
+            @Valid @RequestBody List<@Valid TeacherQualificationDto> requests) {
+        return teacherService.replaceQualifications(id, requests).stream()
+                .map(TeacherMapper::toQualificationDto)
+                .toList();
+    }
+
+    @GetMapping("/{id}/specialities")
+    public List<TeacherSpecialityDto> getSpecialities(@PathVariable Long id) {
+        return teacherService.getSpecialities(id).stream()
+                .map(TeacherMapper::toSpecialityDto)
+                .toList();
+    }
+
+    @PutMapping("/{id}/specialities")
+    public List<TeacherSpecialityDto> replaceSpecialities(
+            @PathVariable Long id,
+            @Valid @RequestBody List<@Valid TeacherSpecialityDto> requests) {
+        return teacherService.replaceSpecialities(id, requests).stream()
+                .map(TeacherMapper::toSpecialityDto)
+                .toList();
     }
 
     @PutMapping("/{id}/class-assignments")
     public List<TeacherClassAssignmentResponse> replaceClassAssignments(
             @PathVariable Long id,
             @Valid @RequestBody List<@Valid TeacherClassAssignmentRequest> requests) {
-        return teacherService.replaceClassAssignments(id, requests);
+        return teacherService.replaceClassAssignments(id, requests).stream()
+                .map(TeacherMapper::toClassAssignmentResponse)
+                .toList();
     }
 
     @DeleteMapping("/{id}")

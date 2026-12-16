@@ -10,6 +10,7 @@ import ls.co.elearner.grade.dto.GradeResponse;
 import ls.co.elearner.grade.dto.GroupResponse;
 import ls.co.elearner.grade.dto.UpdateGradeRequest;
 import ls.co.elearner.grade.mapper.GradeMapper;
+import ls.co.elearner.grade.entity.Group;
 import ls.co.elearner.grade.service.GradeService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/grades")
@@ -38,7 +40,7 @@ public class GradeController {
     @ResponseStatus(HttpStatus.CREATED)
     public CreateGradesBulkResponse createGrades(@Valid @RequestBody CreateGradesBulkRequest request) {
         List<String> skipped = new ArrayList<>();
-        List<GradeResponse> created = gradeService.createGrades(request.accountId(), request.names(), skipped).stream()
+        List<GradeResponse> created = gradeService.createGrades(request.accountId(), request.names(), request.multiGrouped(), skipped).stream()
                 .map(gradeService::toResponse)
                 .toList();
         return new CreateGradesBulkResponse(created, skipped);
@@ -49,6 +51,11 @@ public class GradeController {
         return gradeService.listGrades(accountId).stream()
                 .map(gradeService::toListResponse)
                 .toList();
+    }
+
+    @GetMapping("/groups")
+    public List<GroupResponse> listSchoolGroups(@RequestParam Long accountId) {
+        return toGroupResponses(gradeService.listGroupsForAccount(accountId));
     }
 
     @GetMapping("/{id}")
@@ -75,9 +82,7 @@ public class GradeController {
 
     @GetMapping("/{gradeId}/groups")
     public List<GroupResponse> listGroups(@PathVariable Long gradeId) {
-        return gradeService.listGroups(gradeId).stream()
-                .map(GradeMapper::toGroupResponse)
-                .toList();
+        return toGroupResponses(gradeService.listGroups(gradeId));
     }
 
     @PutMapping("/{gradeId}/groups/{groupId}")
@@ -91,5 +96,15 @@ public class GradeController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteGroup(@PathVariable Long gradeId, @PathVariable Long groupId) {
         gradeService.deleteGroup(gradeId, groupId);
+    }
+
+    /**
+     * Resolves learner counts for all groups in a single query instead of one request per group.
+     */
+    private List<GroupResponse> toGroupResponses(List<Group> groups) {
+        Map<Long, Long> counts = gradeService.countLearnersByGroupIds(groups.stream().map(Group::getId).toList());
+        return groups.stream()
+                .map(group -> GradeMapper.toGroupResponse(group, counts.getOrDefault(group.getId(), 0L)))
+                .toList();
     }
 }

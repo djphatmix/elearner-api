@@ -1,0 +1,18 @@
+package ls.co.elearner.teacher.repository;
+
+import ls.co.elearner.teacher.entity.AttendanceRecord;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.time.LocalDate;
+import java.util.List;
+
+public interface AttendanceRecordRepository extends JpaRepository<AttendanceRecord, Long> {
+
+    @EntityGraph(attributePaths = {"learner", "learner.profile", "timetableEntry"})
+    List<AttendanceRecord> findByTimetableEntryIdAndLessonDate(Long timetableEntryId, LocalDate lessonDate);
+
+    List<AttendanceRecord> findByTimetableEntryIdInAndLessonDate(List<Long> timetableEntryIds, LocalDate lessonDate);
+
+    List<AttendanceRecord> findByTimetableEntryIdAndLearnerIdAndLessonDate(Long timetableEntryId, Long learnerId, LocalDate lessonDate);
+}

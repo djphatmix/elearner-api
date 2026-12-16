@@ -14,10 +14,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.Optional;
+
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -53,12 +56,12 @@ class AcademicHistoryControllerTest {
     }
 
     @Test
-    void getAcademicHistoryReturnsNotFoundWhenMissing() throws Exception {
-        doThrow(new ApiException("Academic history not found", HttpStatus.NOT_FOUND))
-                .when(academicHistoryService).getAcademicHistoryByLearnerId(anyLong());
+    void getAcademicHistoryReturnsOkWithEmptyBodyWhenMissing() throws Exception {
+        when(academicHistoryService.findAcademicHistoryByLearnerId(anyLong())).thenReturn(Optional.empty());
 
         mockMvc.perform(get("/api/learners/1/academic-history"))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isOk())
+                .andExpect(content().string(""));
     }
 
     @Test

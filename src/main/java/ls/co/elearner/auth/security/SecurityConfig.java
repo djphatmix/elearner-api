@@ -34,9 +34,9 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/auth/login").permitAll()
-                        // An admin may look up their own account (checked in the controller); listing/creating/
-                        // updating accounts and profile management remain platform-level, super-admin-only actions.
-                        .requestMatchers(HttpMethod.GET, "/api/accounts/*").hasAnyRole("SUPER_ADMIN", "ADMIN")
+                        // Any authenticated role may read an account; the controller restricts non-super-admins to their own.
+                        // Listing/creating/updating accounts remain platform-level, super-admin-only actions.
+                        .requestMatchers(HttpMethod.GET, "/api/accounts/*").authenticated()
                         // An admin may create profiles for their own school (checked in the controller).
                         .requestMatchers(HttpMethod.POST, "/api/profiles").hasAnyRole("SUPER_ADMIN", "ADMIN")
                         .requestMatchers("/api/accounts/**", "/api/profiles/**").hasRole("SUPER_ADMIN")
@@ -55,6 +55,10 @@ public class SecurityConfig {
                                 .hasAnyRole("SUPER_ADMIN", "ADMIN")
                         // Notes and quiz generation are teacher workflows, also usable by admins.
                         .requestMatchers("/api/notes/**", "/api/quizzes/**").hasAnyRole("ADMIN", "TEACHER")
+                        // Parents read their own children; only admins link or unlink them.
+                        .requestMatchers(HttpMethod.GET, "/api/parents/me/children").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/parents/*/children").hasAnyRole("ADMIN", "PARENT")
+                        .requestMatchers("/api/parents/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();

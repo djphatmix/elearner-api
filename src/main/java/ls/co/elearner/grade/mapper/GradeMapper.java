@@ -19,6 +19,7 @@ public final class GradeMapper {
         Grade grade = new Grade();
         grade.setAccount(account);
         grade.setName(request.name());
+        grade.setMultiGrouped(request.multiGrouped());
         return grade;
     }
 
@@ -33,15 +34,20 @@ public final class GradeMapper {
         List<GroupResponse> groups = grade.getGroups().stream()
                 .map(GradeMapper::toGroupResponse)
                 .toList();
-        return new GradeResponse(grade.getId(), grade.getAccount().getId(), grade.getName(), groups);
+        return new GradeResponse(grade.getId(), grade.getAccount().getId(), grade.getName(),
+                grade.isMultiGrouped(), groups);
     }
 
     public static GradeListResponse toGradeListResponse(Grade grade, long learnerCount, long unallocatedLearners) {
         return new GradeListResponse(grade.getAccount().getId(), grade.getId(), grade.getName(),
-                grade.getCreatedAt(), grade.getCreatedBy(), learnerCount, learnerCount, unallocatedLearners);
+                grade.isMultiGrouped(), grade.getCreatedAt(), grade.getCreatedBy(), learnerCount, learnerCount, unallocatedLearners);
     }
 
     public static GroupResponse toGroupResponse(Group group) {
-        return new GroupResponse(group.getId(), group.getGrade().getId(), group.getName());
+        return toGroupResponse(group, 0L);
+    }
+
+    public static GroupResponse toGroupResponse(Group group, long learnerCount) {
+        return new GroupResponse(group.getId(), group.getGrade().getId(), group.getName(), learnerCount);
     }
 }

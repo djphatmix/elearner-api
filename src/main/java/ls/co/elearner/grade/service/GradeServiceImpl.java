@@ -22,7 +22,9 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 public class GradeServiceImpl implements GradeService {
@@ -52,13 +54,15 @@ public class GradeServiceImpl implements GradeService {
         }
 
         Grade grade = GradeMapper.toGrade(request, account);
-        grade.getGroups().add(GradeMapper.toGroup(grade, name));
+        if (!grade.isMultiGrouped()) {
+            grade.getGroups().add(GradeMapper.toGroup(grade, name));
+        }
         return gradeRepository.save(grade);
     }
 
     @Override
     @Transactional
-    public List<Grade> createGrades(Long accountId, List<String> names, List<String> skipped) {
+    public List<Grade> createGrades(Long accountId, List<String> names, boolean multiGrouped, List<String> skipped) {
         Account account = accountService.getAccount(accountId);
         List<Grade> created = new ArrayList<>();
         Set<String> seen = new HashSet<>();
@@ -69,8 +73,10 @@ public class GradeServiceImpl implements GradeService {
                 skipped.add(trimmed);
                 continue;
             }
-            Grade grade = GradeMapper.toGrade(new CreateGradeRequest(accountId, trimmed), account);
-            grade.getGroups().add(GradeMapper.toGroup(grade, trimmed));
+            Grade grade = GradeMapper.toGrade(new CreateGradeRequest(accountId, trimmed, multiGrouped), account);
+            if (!multiGrouped) {
+                grade.getGroups().add(GradeMapper.toGroup(grade, trimmed));
+            }
             created.add(gradeRepository.save(grade));
         }
         return created;
@@ -132,14 +138,24 @@ public class GradeServiceImpl implements GradeService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<Group> listGroupsForAccount(Long accountId) {
+        return groupRepository.findByGradeAccountIdOrderByGradeNameAscNameAsc(accountId);
+    }
+
+    @Override
     @Transactional
     public Group addGroup(Long gradeId, CreateGroupRequest request) {
         Grade grade = findGrade(gradeId);
         String name = request.name();
         ensureGroupNameAvailable(gradeId, name);
 
+        if (!grade.isMultiGrouped()) {
+            grade.getGroups().removeIf(existing -> existing.getName().equals(grade.getName()));
+        }
         Group group = GradeMapper.toGroup(grade, name);
         grade.getGroups().add(group);
+        grade.setMultiGrouped(true);
         return groupRepository.save(group);
     }
 
@@ -162,8 +178,13 @@ public class GradeServiceImpl implements GradeService {
         if (learnerRepository.existsByGroupId(groupId)) {
             throw new ApiException("Group " + group.getName() + " has learners assigned and cannot be deleted", HttpStatus.CONFLICT);
         }
-        group.getGrade().getGroups().remove(group);
+        Grade grade = group.getGrade();
+        grade.getGroups().remove(group);
         groupRepository.delete(group);
+        if (grade.getGroups().isEmpty()) {
+            grade.setMultiGrouped(false);
+            grade.getGroups().add(GradeMapper.toGroup(grade, grade.getName()));
+        }
     }
 
     @Override
@@ -171,6 +192,17 @@ public class GradeServiceImpl implements GradeService {
     public Group getGroupForAccount(Long groupId, Long accountId) {
         return groupRepository.findByIdAndGradeAccountId(groupId, accountId)
                 .orElseThrow(() -> new ApiException("Group with id " + groupId + " not found", HttpStatus.NOT_FOUND));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, Long> countLearnersByGroupIds(List<Long> groupIds) {
+        if (groupIds.isEmpty()) {
+            return Map.of();
+        }
+        return learnerRepository.countByGroupIdIn(groupIds).stream()
+                .collect(Collectors.toMap(LearnerRepository.GroupLearnerCount::getGroupId,
+                        LearnerRepository.GroupLearnerCount::getTotal));
     }
 
     private Grade findGrade(Long gradeId) {

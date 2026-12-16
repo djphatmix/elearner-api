@@ -7,6 +7,7 @@ import ls.co.elearner.academichistory.dto.UpdateAcademicHistoryRequest;
 import ls.co.elearner.academichistory.mapper.AcademicHistoryMapper;
 import ls.co.elearner.academichistory.service.AcademicHistoryService;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
 
@@ -27,8 +28,10 @@ public class AcademicHistoryController {
     }
 
     @GetMapping
-    public AcademicHistoryResponse getAcademicHistory(@PathVariable Long learnerId) {
-        return AcademicHistoryMapper.toResponse(academicHistoryService.getAcademicHistoryByLearnerId(learnerId));
+    public ResponseEntity<AcademicHistoryResponse> getAcademicHistory(@PathVariable Long learnerId) {
+        return ResponseEntity.ok(academicHistoryService.findAcademicHistoryByLearnerId(learnerId)
+                .map(AcademicHistoryMapper::toResponse)
+                .orElse(null));
     }
 
     @PutMapping

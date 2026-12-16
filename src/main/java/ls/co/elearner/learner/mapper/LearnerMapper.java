@@ -21,13 +21,8 @@ public final class LearnerMapper {
         learner.setProfile(profile);
         learner.setGender(createLearnerRequest.gender());
         learner.setDateOfBirth(createLearnerRequest.dateOfBirth());
-        learner.setPhoto(blankToNull(createLearnerRequest.photo()));
         learner.setGroup(group);
         return learner;
-    }
-
-    private static String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value;
     }
 
     public static LearnerListItemResponse toListItemResponse(Learner learner) {
@@ -41,10 +36,12 @@ public final class LearnerMapper {
                 learner.getProfile().getContactNumber(),
                 learner.getGender(),
                 learner.getDateOfBirth(),
-                learner.getPhoto(),
                 learner.getGroup() == null ? null : learner.getGroup().getId(),
                 learner.getGroup() == null ? null : learner.getGroup().getName(),
-                learner.getGroup() == null ? null : learner.getGroup().getGrade().getName()
+                learner.getGroup() == null ? null : learner.getGroup().getGrade().getId(),
+                learner.getGroup() == null ? null : learner.getGroup().getGrade().getName(),
+                learner.getCreatedAt(),
+                learner.getCreatedBy()
         );
     }
 

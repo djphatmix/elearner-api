@@ -13,10 +13,9 @@ public record CreateLearnerRequest(
         @NotBlank(message = "First name is required") @Size(max = 80) String firstName,
         @NotBlank(message = "Last name is required") @Size(max = 80) String lastName,
         @NotBlank(message = "Email address is required") @Email @Size(max = 120) String emailAddress,
-        @NotBlank(message = "Contact number is required") @Size(max = 40) String contactNumber,
+        @Size(max = 40) String contactNumber,
         Gender gender,
         LocalDate dateOfBirth,
-        @Size(max = 200000) String photo,
         Long groupId
 ) {
 }

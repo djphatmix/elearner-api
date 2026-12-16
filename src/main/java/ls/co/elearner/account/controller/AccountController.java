@@ -41,7 +41,7 @@ public class AccountController {
     @GetMapping("/{id}")
     public AccountDetailResponse getAccountDetails(@PathVariable Long id) {
         var caller = AuthContext.get();
-        if (caller.role() == Role.ADMIN && !id.equals(caller.accountId())) {
+        if (caller.role() != Role.SUPER_ADMIN && !id.equals(caller.accountId())) {
             throw new ApiException("You can only view your own account", HttpStatus.FORBIDDEN);
         }
         return accountService.getAccountDetails(id);

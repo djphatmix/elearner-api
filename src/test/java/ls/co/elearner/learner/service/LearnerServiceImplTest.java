@@ -6,6 +6,7 @@ import ls.co.elearner.exception.ApiException;
 import ls.co.elearner.grade.entity.Grade;
 import ls.co.elearner.grade.entity.Group;
 import ls.co.elearner.grade.service.GradeService;
+import ls.co.elearner.learner.dto.AllocateLearnersRequest;
 import ls.co.elearner.learner.dto.CreateLearnerRequest;
 import ls.co.elearner.learner.dto.UpdateLearnerRequest;
 import ls.co.elearner.learner.entity.Learner;
@@ -22,9 +23,11 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
@@ -61,7 +64,7 @@ class LearnerServiceImplTest {
 
         CreateLearnerRequest request = new CreateLearnerRequest(
                 1L, "Jane", "Doe", "learner@school.test", "0821234567",
-                null, null, null, null);
+                null, null, null);
 
         ApiException exception = assertThrows(ApiException.class,
                 () -> learnerService.addLearner(request));
@@ -74,7 +77,7 @@ class LearnerServiceImplTest {
     void updateLearnerThrowsWhenLearnerNotFound() {
         when(learnerRepository.findById(99L)).thenReturn(Optional.empty());
 
-        UpdateLearnerRequest request = new UpdateLearnerRequest("Jane", null, null, null, null, null, null, null, null);
+        UpdateLearnerRequest request = new UpdateLearnerRequest("Jane", null, null, null, null, null, null, null);
 
         ApiException exception = assertThrows(ApiException.class,
                 () -> learnerService.updateLearner(99L, request));
@@ -93,7 +96,7 @@ class LearnerServiceImplTest {
                 .when(profileService).checkIfEmailAddressAlreadyExists("taken@school.test");
 
         UpdateLearnerRequest request = new UpdateLearnerRequest(
-                null, null, "Taken@School.test", null, null, null, null, null, null);
+                null, null, "Taken@School.test", null, null, null, null, null);
 
         ApiException exception = assertThrows(ApiException.class,
                 () -> learnerService.updateLearner(7L, request));
@@ -111,7 +114,7 @@ class LearnerServiceImplTest {
         when(learnerRepository.findById(8L)).thenReturn(Optional.of(learner));
 
         UpdateLearnerRequest request = new UpdateLearnerRequest(
-                null, null, "Same@School.test", null, null, null, null, null, null);
+                null, null, "Same@School.test", null, null, null, null, null);
 
         learnerService.updateLearner(8L, request);
 
@@ -155,7 +158,7 @@ class LearnerServiceImplTest {
         when(gradeService.getGroupForAccount(20L, 1L)).thenReturn(newGroup);
 
         UpdateLearnerRequest request = new UpdateLearnerRequest(
-                null, null, null, null, null, null, null, 20L, "admin@school.test");
+                null, null, null, null, null, null, 20L, "admin@school.test");
 
         learnerService.updateLearner(7L, request);
 
@@ -185,10 +188,66 @@ class LearnerServiceImplTest {
         when(gradeService.getGroupForAccount(10L, 1L)).thenReturn(group);
 
         UpdateLearnerRequest request = new UpdateLearnerRequest(
-                null, null, null, null, null, null, null, 10L, null);
+                null, null, null, null, null, null, 10L, null);
 
         learnerService.updateLearner(7L, request);
 
         verify(learnerGroupAllocationRepository, never()).save(any());
+    }
+
+    @Test
+    void listAllocationsReturnsLearnersForAccount() {
+        Learner learner = new Learner();
+        when(learnerRepository.findByProfileAccountId(1L)).thenReturn(List.of(learner));
+
+        List<Learner> result = learnerService.listAllocations(1L);
+
+        assertEquals(List.of(learner), result);
+    }
+
+    @Test
+    void allocateLearnersAssignsEachLearnerAndRecordsHistory() {
+        Account account = new Account();
+        account.setId(1L);
+        Profile profile = new Profile();
+        profile.setAccount(account);
+        Learner learner = new Learner();
+        learner.setProfile(profile);
+        Group group = new Group();
+        group.setId(20L);
+        when(learnerRepository.findById(7L)).thenReturn(Optional.of(learner));
+        when(gradeService.getGroupForAccount(20L, 1L)).thenReturn(group);
+
+        AllocateLearnersRequest request = new AllocateLearnersRequest(
+                List.of(new AllocateLearnersRequest.LearnerAllocation(7L, 20L)), "admin@school.test");
+
+        learnerService.allocateLearners(request);
+
+        assertEquals(group, learner.getGroup());
+        verify(learnerRepository).save(learner);
+        verify(learnerGroupAllocationRepository).save(any(LearnerGroupAllocation.class));
+    }
+
+    @Test
+    void allocateLearnersUnassignsWhenGroupIdIsNull() {
+        Account account = new Account();
+        account.setId(1L);
+        Profile profile = new Profile();
+        profile.setAccount(account);
+        Group previousGroup = new Group();
+        previousGroup.setId(10L);
+        Learner learner = new Learner();
+        learner.setProfile(profile);
+        learner.setGroup(previousGroup);
+        when(learnerRepository.findById(7L)).thenReturn(Optional.of(learner));
+
+        AllocateLearnersRequest request = new AllocateLearnersRequest(
+                List.of(new AllocateLearnersRequest.LearnerAllocation(7L, null)), "admin@school.test");
+
+        learnerService.allocateLearners(request);
+
+        assertNull(learner.getGroup());
+        verify(gradeService, never()).getGroupForAccount(any(), any());
+        verify(learnerGroupAllocationRepository).save(any(LearnerGroupAllocation.class));
     }
 }

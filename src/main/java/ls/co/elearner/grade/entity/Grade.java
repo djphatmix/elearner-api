@@ -26,6 +26,9 @@ public class Grade extends AuditableEntity {
     @Column(nullable = false, length = 80)
     private String name;
 
+    @Column(name = "multi_grouped", nullable = false)
+    private boolean multiGrouped;
+
     @OneToMany(mappedBy = "grade", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Group> groups = new ArrayList<>();
 

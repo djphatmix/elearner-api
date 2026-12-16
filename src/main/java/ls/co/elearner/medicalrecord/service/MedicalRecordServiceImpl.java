@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Optional;
 
 @Service
 public class MedicalRecordServiceImpl implements MedicalRecordService {
@@ -48,6 +49,12 @@ public class MedicalRecordServiceImpl implements MedicalRecordService {
         medicalRecord.setUpdatedAt(Instant.now());
 
         medicalRecordRepository.save(medicalRecord);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<MedicalRecord> findMedicalRecordByLearnerId(Long learnerId) {
+        return medicalRecordRepository.findByLearnerId(learnerId);
     }
 
     @Override

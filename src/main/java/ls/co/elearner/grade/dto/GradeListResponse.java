@@ -6,6 +6,7 @@ public record GradeListResponse(
         Long accountId,
         Long id,
         String name,
+        boolean multiGrouped,
         Instant createdAt,
         String createdBy,
         long learnerCount,

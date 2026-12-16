@@ -11,8 +11,13 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 import java.time.Instant;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -47,6 +52,19 @@ class ProfileServiceImplTest {
     }
 
     @Test
+    void createsProfileWithOptionalDateOfBirth() {
+        Account account = new Account();
+        FirstAdministratorRequest request = new FirstAdministratorRequest("Jane", "Dlamini", "", "jane@school.test");
+        java.time.LocalDate dob = java.time.LocalDate.of(1990, 5, 1);
+
+        profileService.createProfile(account, request, Role.ADMIN, Instant.now(), dob);
+
+        ArgumentCaptor<Profile> savedProfile = ArgumentCaptor.forClass(Profile.class);
+        verify(profileRepository).save(savedProfile.capture());
+        assertEquals(dob, savedProfile.getValue().getDateOfBirth());
+    }
+
+    @Test
     void rejectsEmailAddressAlreadyRegisteredAfterNormalisation() {
         when(profileRepository.existsByEmailAddress("jane@school.test")).thenReturn(true);
 
@@ -67,7 +85,7 @@ class ProfileServiceImplTest {
         when(profileRepository.findById(7L)).thenReturn(java.util.Optional.of(existing));
         when(profileRepository.save(existing)).thenReturn(existing);
 
-        Profile updated = profileService.updateProfile(7L, "Janet", "Dube", "0821234567", "Janet@School.test");
+        Profile updated = profileService.updateProfile(7L, "Janet", "Dube", "0821234567", "Janet@School.test", null);
 
         assertEquals("Janet", updated.getFirstName());
         assertEquals("Dube", updated.getLastName());
@@ -83,9 +101,21 @@ class ProfileServiceImplTest {
         when(profileRepository.existsByEmailAddress("mark@school.test")).thenReturn(true);
 
         ApiException exception = assertThrows(ApiException.class,
-                () -> profileService.updateProfile(7L, "Jane", "Dlamini", "", "mark@school.test"));
+                () -> profileService.updateProfile(7L, "Jane", "Dlamini", "", "mark@school.test", null));
 
         assertEquals(HttpStatus.CONFLICT, exception.getHttpStatus());
         verify(profileRepository, never()).save(any(Profile.class));
+    }
+
+    @Test
+    void returnsPagedProfilesForAccount() {
+        Pageable pageable = PageRequest.of(0, 10);
+        Page<Profile> page = new PageImpl<>(List.of(new Profile()));
+        when(profileRepository.findByAccountId(3L, pageable)).thenReturn(page);
+
+        Page<Profile> result = profileService.getProfilesByAccount(3L, pageable);
+
+        assertSame(page, result);
+        verify(profileRepository).findByAccountId(3L, pageable);
     }
 }

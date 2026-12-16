@@ -7,6 +7,7 @@ import ls.co.elearner.medicalrecord.dto.UpdateMedicalRecordRequest;
 import ls.co.elearner.medicalrecord.mapper.MedicalRecordMapper;
 import ls.co.elearner.medicalrecord.service.MedicalRecordService;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
 
@@ -28,8 +29,10 @@ public class MedicalRecordController {
     }
 
     @GetMapping
-    public MedicalRecordResponse getMedicalRecord(@PathVariable Long learnerId) {
-        return MedicalRecordMapper.toResponse(medicalRecordService.getMedicalRecordByLearnerId(learnerId));
+    public ResponseEntity<MedicalRecordResponse> getMedicalRecord(@PathVariable Long learnerId) {
+        return ResponseEntity.ok(medicalRecordService.findMedicalRecordByLearnerId(learnerId)
+                .map(MedicalRecordMapper::toResponse)
+                .orElse(null));
     }
 
     @PutMapping

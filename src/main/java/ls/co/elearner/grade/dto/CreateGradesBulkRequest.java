@@ -9,6 +9,7 @@ import java.util.List;
 
 public record CreateGradesBulkRequest(
         @NotNull Long accountId,
-        @NotEmpty List<@NotBlank @Size(max = 80) String> names
+        @NotEmpty List<@NotBlank @Size(max = 80) String> names,
+        boolean multiGrouped
 ) {
 }

@@ -9,11 +9,14 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Optional;
 
 public interface ProfileService {
 
     Page<Profile> getProfilesByAccountAndRole(Long accountId, Role role, Pageable pageable);
+
+    Page<Profile> getProfilesByAccount(Long accountId, Pageable pageable);
 
     Optional<Profile> findByEmailAddress(String emailAddress);
 
@@ -27,11 +30,13 @@ public interface ProfileService {
 
     Profile updateProfileStatus(Long profileId, AccountStatus status);
 
-    Profile updateProfile(Long profileId, String firstName, String lastName, String contactNumber, String emailAddress);
+    Profile updateProfile(Long profileId, String firstName, String lastName, String contactNumber, String emailAddress, LocalDate dateOfBirth);
 
     void deleteProfileById(Long profileId);
 
     Profile createProfile(Account account, FirstAdministratorRequest firstAdministratorRequest, Role role, Instant createdAt);
+
+    Profile createProfile(Account account, FirstAdministratorRequest firstAdministratorRequest, Role role, Instant createdAt, LocalDate dateOfBirth);
 
     String generateTemporaryPassword(Profile profile);
 }

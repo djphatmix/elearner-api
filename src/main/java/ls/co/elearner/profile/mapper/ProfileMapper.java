@@ -12,6 +12,7 @@ import ls.co.elearner.teacher.dto.CreateTeacherRequest;
 import org.springframework.data.domain.Page;
 
 import java.time.Instant;
+import java.time.LocalDate;
 
 public final class ProfileMapper {
 
@@ -29,7 +30,8 @@ public final class ProfileMapper {
                 profile.getRole(),
                 profile.getStatus(),
                 profile.getCreatedAt(),
-                profile.getLastLogin());
+                profile.getLastLogin(),
+                profile.getDateOfBirth());
     }
 
     public static ProfilePageResponse toPageResponse(Page<Profile> page) {
@@ -73,12 +75,22 @@ public final class ProfileMapper {
                                                 String normalisedEmailAddress,
                                                 Role role,
                                                 Instant createdAt) {
+        return toAdministratorEntity(firstAdministratorRequest, account, normalisedEmailAddress, role, createdAt, null);
+    }
+
+    public static Profile toAdministratorEntity(FirstAdministratorRequest firstAdministratorRequest,
+                                                Account account,
+                                                String normalisedEmailAddress,
+                                                Role role,
+                                                Instant createdAt,
+                                                LocalDate dateOfBirth) {
         Profile profile = new Profile();
         profile.setAccount(account);
         profile.setFirstName(firstAdministratorRequest.firstName());
         profile.setLastName(firstAdministratorRequest.lastName());
         profile.setContactNumber(firstAdministratorRequest.contactNumber());
         profile.setEmailAddress(normalisedEmailAddress);
+        profile.setDateOfBirth(dateOfBirth);
         profile.setRole(role);
         profile.setStatus(AccountStatus.ACTIVE);
         profile.setCreatedAt(createdAt);

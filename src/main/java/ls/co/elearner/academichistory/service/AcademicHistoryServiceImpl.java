@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Optional;
 
 @Service
 public class AcademicHistoryServiceImpl implements AcademicHistoryService {
@@ -38,6 +39,12 @@ public class AcademicHistoryServiceImpl implements AcademicHistoryService {
         AcademicHistory academicHistory = AcademicHistoryMapper.toEntity(createAcademicHistoryRequest, learner);
 
         academicHistoryRepository.save(academicHistory);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<AcademicHistory> findAcademicHistoryByLearnerId(Long learnerId) {
+        return academicHistoryRepository.findByLearnerId(learnerId);
     }
 
     @Override

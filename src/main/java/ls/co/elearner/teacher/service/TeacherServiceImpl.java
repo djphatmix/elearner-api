@@ -2,30 +2,27 @@ package ls.co.elearner.teacher.service;
 
 import ls.co.elearner.account.entity.Account;
 import ls.co.elearner.account.service.AccountService;
+import ls.co.elearner.auth.security.AuthenticatedUser;
 import ls.co.elearner.exception.ApiException;
 import ls.co.elearner.grade.entity.Grade;
 import ls.co.elearner.grade.entity.Group;
 import ls.co.elearner.grade.repository.GradeRepository;
 import ls.co.elearner.grade.repository.GroupRepository;
 import ls.co.elearner.profile.entity.Profile;
+import ls.co.elearner.profile.enums.Role;
 import ls.co.elearner.profile.mapper.ProfileMapper;
 import ls.co.elearner.profile.service.ProfileService;
 import ls.co.elearner.subject.entity.Subject;
 import ls.co.elearner.subject.repository.SubjectRepository;
-import ls.co.elearner.teacher.dto.CreateTeacherRequest;
-import ls.co.elearner.teacher.dto.TeacherClassAssignmentRequest;
-import ls.co.elearner.teacher.dto.TeacherClassAssignmentResponse;
-import ls.co.elearner.teacher.dto.TeacherDetailResponse;
-import ls.co.elearner.teacher.dto.TeacherQualificationDto;
-import ls.co.elearner.teacher.dto.TeacherSpecialityDto;
-import ls.co.elearner.teacher.dto.UpdatePersonalDetailsRequest;
-import ls.co.elearner.teacher.dto.UpdateTeacherRequest;
+import ls.co.elearner.teacher.dto.*;
 import ls.co.elearner.teacher.entity.Teacher;
 import ls.co.elearner.teacher.entity.TeacherClassAssignment;
 import ls.co.elearner.teacher.entity.TeacherQualification;
 import ls.co.elearner.teacher.entity.TeacherSpeciality;
-import ls.co.elearner.teacher.mapper.TeacherMapper;
+import ls.co.elearner.teacher.entity.TimetableEntry;
 import ls.co.elearner.teacher.repository.TeacherRepository;
+import ls.co.elearner.teacher.repository.TimetableEntryRepository;
+import ls.co.elearner.util.UpdateUtils;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -34,7 +31,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.HashSet;
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 
 @Service
@@ -46,13 +42,16 @@ public class TeacherServiceImpl implements TeacherService {
     private final GradeRepository gradeRepository;
     private final GroupRepository groupRepository;
     private final SubjectRepository subjectRepository;
+    private final TimetableEntryRepository timetableEntryRepository;
 
     public TeacherServiceImpl(TeacherRepository teacherRepository,
                               ProfileService profileService,
                               AccountService accountService,
                               GradeRepository gradeRepository,
                               GroupRepository groupRepository,
-                              SubjectRepository subjectRepository) {
+                              SubjectRepository subjectRepository,
+                              TimetableEntryRepository timetableEntryRepository) {
+        this.timetableEntryRepository = timetableEntryRepository;
         this.teacherRepository = teacherRepository;
         this.profileService = profileService;
         this.accountService = accountService;
@@ -82,65 +81,38 @@ public class TeacherServiceImpl implements TeacherService {
 
     @Override
     @Transactional(readOnly = true)
-    public TeacherDetailResponse getTeacherDetails(Long teacherId) {
-        return TeacherMapper.toDetailResponse(getTeacher(teacherId));
+    public Teacher getTeacherDetails(Long teacherId) {
+        return getTeacher(teacherId);
     }
 
     @Override
     @Transactional
-    public TeacherDetailResponse updateTeacher(Long teacherId, UpdateTeacherRequest updateTeacherRequest) {
+    public Teacher updateTeacher(Long teacherId, UpdateTeacherRequest updateTeacherRequest) {
         Teacher teacher = getTeacher(teacherId);
         Profile profile = teacher.getProfile();
 
-        if (updateTeacherRequest.firstName() != null) {
-            profile.setFirstName(updateTeacherRequest.firstName());
-        }
-        if (updateTeacherRequest.lastName() != null) {
-            profile.setLastName(updateTeacherRequest.lastName());
-        }
-        if (updateTeacherRequest.emailAddress() != null
-                && !updateTeacherRequest.emailAddress().equalsIgnoreCase(profile.getEmailAddress())) {
-            profileService.checkIfEmailAddressAlreadyExists(updateTeacherRequest.emailAddress());
-            profile.setEmailAddress(updateTeacherRequest.emailAddress());
-        }
-        if (updateTeacherRequest.contactNumber() != null) {
-            profile.setContactNumber(updateTeacherRequest.contactNumber());
-        }
-        if (updateTeacherRequest.title() != null) {
-            teacher.setTitle(updateTeacherRequest.title());
-        }
-        if (updateTeacherRequest.gender() != null) {
-            teacher.setGender(updateTeacherRequest.gender());
-        }
-        if (updateTeacherRequest.dateOfBirth() != null) {
-            teacher.setDateOfBirth(updateTeacherRequest.dateOfBirth());
-        }
-        if (updateTeacherRequest.employeeNumber() != null) {
-            teacher.setEmployeeNumber(updateTeacherRequest.employeeNumber());
-        }
-        if (updateTeacherRequest.employmentDate() != null) {
-            teacher.setEmploymentDate(updateTeacherRequest.employmentDate());
-        }
-        if (updateTeacherRequest.address() != null) {
-            teacher.setAddress(updateTeacherRequest.address());
-        }
-        if (updateTeacherRequest.photo() != null) {
-            teacher.setPhoto(updateTeacherRequest.photo());
-        }
-        if (updateTeacherRequest.qualifications() != null) {
-            replaceQualifications(teacher, updateTeacherRequest.qualifications());
-        }
-        if (updateTeacherRequest.specialities() != null) {
-            replaceSpecialities(teacher, updateTeacherRequest.specialities(), teacher.getProfile().getAccount().getId());
-        }
-
-        return TeacherMapper.toDetailResponse(teacherRepository.save(teacher));
+        UpdateUtils.setIfPresent(updateTeacherRequest.firstName(), profile::setFirstName);
+        UpdateUtils.setIfPresent(updateTeacherRequest.lastName(), profile::setLastName);
+        UpdateUtils.setIfPresent(updateTeacherRequest.emailAddress(), emailAddress -> {
+            if (!emailAddress.equalsIgnoreCase(profile.getEmailAddress())) {
+                profileService.checkIfEmailAddressAlreadyExists(emailAddress);
+                profile.setEmailAddress(emailAddress);
+            }
+        });
+        UpdateUtils.setIfPresent(updateTeacherRequest.contactNumber(), profile::setContactNumber);
+        UpdateUtils.setIfPresent(updateTeacherRequest.title(), teacher::setTitle);
+        UpdateUtils.setIfPresent(updateTeacherRequest.gender(), teacher::setGender);
+        UpdateUtils.setIfPresent(updateTeacherRequest.dateOfBirth(), teacher::setDateOfBirth);
+        UpdateUtils.setIfPresent(updateTeacherRequest.employeeNumber(), teacher::setEmployeeNumber);
+        UpdateUtils.setIfPresent(updateTeacherRequest.employmentDate(), teacher::setEmploymentDate);
+        UpdateUtils.setIfPresent(updateTeacherRequest.address(), teacher::setAddress);
+        UpdateUtils.setIfPresent(updateTeacherRequest.photo(), teacher::setPhoto);
+        return teacherRepository.save(teacher);
     }
 
-    /** Updates only personal details; education and speciality are left untouched. */
     @Override
     @Transactional
-    public TeacherDetailResponse updatePersonalDetails(Long teacherId, UpdatePersonalDetailsRequest request) {
+    public Teacher updatePersonalDetails(Long teacherId, UpdatePersonalDetailsRequest request) {
         Teacher teacher = getTeacher(teacherId);
         Profile profile = teacher.getProfile();
 
@@ -160,21 +132,94 @@ public class TeacherServiceImpl implements TeacherService {
         teacher.setAddress(request.address());
         teacher.setPhoto(request.photo());
 
-        return TeacherMapper.toDetailResponse(teacherRepository.save(teacher));
+        return teacherRepository.save(teacher);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<TeacherClassAssignmentResponse> getClassAssignments(Long teacherId) {
-        return getTeacher(teacherId).getClassAssignments().stream()
-                .map(TeacherMapper::toClassAssignmentResponse)
-                .toList();
+    public List<TeacherQualification> getQualifications(Long teacherId) {
+        return List.copyOf(getTeacher(teacherId).getQualifications());
     }
 
     @Override
     @Transactional
-    public List<TeacherClassAssignmentResponse> replaceClassAssignments(Long teacherId,
-                                                                       List<TeacherClassAssignmentRequest> requests) {
+    public TeacherQualification addQualification(Long teacherId, TeacherQualificationDto request) {
+        Teacher teacher = getTeacher(teacherId);
+        TeacherQualification qualification = toQualification(teacher, request);
+        teacher.getQualifications().add(qualification);
+        teacherRepository.save(teacher);
+        return qualification;
+    }
+
+    @Override
+    @Transactional
+    public List<TeacherQualification> replaceQualifications(Long teacherId, List<TeacherQualificationDto> requests) {
+        Teacher teacher = getTeacher(teacherId);
+        applyQualifications(teacher, requests);
+        return List.copyOf(teacherRepository.save(teacher).getQualifications());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<TeacherSpeciality> getSpecialities(Long teacherId) {
+        return List.copyOf(getTeacher(teacherId).getSpecialities());
+    }
+
+    @Override
+    @Transactional
+    public List<TeacherSpeciality> replaceSpecialities(Long teacherId, List<TeacherSpecialityDto> requests) {
+        Teacher teacher = getTeacher(teacherId);
+        Long accountId = teacher.getProfile().getAccount().getId();
+        applySpecialities(teacher, requests, accountId);
+        return List.copyOf(teacherRepository.save(teacher).getSpecialities());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<TeacherClassAssignment> getClassAssignments(Long teacherId) {
+        return List.copyOf(getTeacher(teacherId).getClassAssignments());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<TeacherClassAssignment> getOwnClassAssignments(Long profileId, AuthenticatedUser caller) {
+        Teacher teacher = requireAccessibleTeacher(profileId, caller);
+        return List.copyOf(teacher.getClassAssignments());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<TimetableEntry> getOwnTimetable(Long profileId, AuthenticatedUser caller) {
+        Teacher teacher = requireAccessibleTeacher(profileId, caller);
+        return timetableEntryRepository.findByClassAssignmentTeacherProfileIdOrderByPeriodStartTimeAsc(teacher.getProfile().getId());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Teacher getTeacherByProfile(Long profileId, AuthenticatedUser caller) {
+        boolean isAdmin = caller.role() == Role.SUPER_ADMIN || caller.role() == Role.ADMIN;
+        if (!isAdmin && !profileId.equals(caller.profileId())) {
+            throw new ApiException("You can only view your own teacher profile", HttpStatus.FORBIDDEN);
+        }
+        return teacherRepository.findByProfileId(profileId)
+                .orElseThrow(() -> new ApiException("Teacher not found", HttpStatus.NOT_FOUND));
+    }
+
+    private Teacher requireAccessibleTeacher(Long profileId, AuthenticatedUser caller) {
+        Teacher teacher = teacherRepository.findByProfileId(profileId)
+                .orElseThrow(() -> new ApiException("Teacher not found", HttpStatus.NOT_FOUND));
+        boolean isAdmin = caller.role() == Role.SUPER_ADMIN || caller.role() == Role.ADMIN;
+        if (!isAdmin && !profileId.equals(caller.profileId())) {
+            throw new ApiException("You can only view your own classes and timetable", HttpStatus.FORBIDDEN);
+        }
+        return teacher;
+    }
+
+
+    @Override
+    @Transactional
+    public List<TeacherClassAssignment> replaceClassAssignments(Long teacherId,
+                                                                List<TeacherClassAssignmentRequest> requests) {
         Teacher teacher = getTeacher(teacherId);
         Long accountId = teacher.getProfile().getAccount().getId();
 
@@ -194,26 +239,28 @@ public class TeacherServiceImpl implements TeacherService {
             teacher.getClassAssignments().add(assignment);
         }
 
-        return teacherRepository.save(teacher).getClassAssignments().stream()
-                .map(TeacherMapper::toClassAssignmentResponse)
-                .toList();
+        return List.copyOf(teacherRepository.save(teacher).getClassAssignments());
     }
 
-    private void replaceQualifications(Teacher teacher, List<TeacherQualificationDto> dtos) {
+    private void applyQualifications(Teacher teacher, List<TeacherQualificationDto> dtos) {
         teacher.getQualifications().clear();
         teacherRepository.flush();
-        for (TeacherQualificationDto dto : dtos) {
-            TeacherQualification qualification = new TeacherQualification();
-            qualification.setTeacher(teacher);
-            qualification.setQualification(dto.qualification());
-            qualification.setInstitution(dto.institution());
-            qualification.setFieldOfStudy(dto.fieldOfStudy());
-            qualification.setYearCompleted(dto.yearCompleted());
-            teacher.getQualifications().add(qualification);
+        for (TeacherQualificationDto teacherQualification : dtos) {
+            teacher.getQualifications().add(toQualification(teacher, teacherQualification));
         }
     }
 
-    private void replaceSpecialities(Teacher teacher, List<TeacherSpecialityDto> dtos, Long accountId) {
+    private TeacherQualification toQualification(Teacher teacher, TeacherQualificationDto dto) {
+        TeacherQualification qualification = new TeacherQualification();
+        qualification.setTeacher(teacher);
+        qualification.setQualification(dto.qualification());
+        qualification.setInstitution(dto.institution());
+        qualification.setFieldOfStudy(dto.fieldOfStudy());
+        qualification.setYearCompleted(dto.yearCompleted());
+        return qualification;
+    }
+
+    private void applySpecialities(Teacher teacher, List<TeacherSpecialityDto> dtos, Long accountId) {
         teacher.getSpecialities().clear();
         teacherRepository.flush();
         for (TeacherSpecialityDto dto : dtos) {

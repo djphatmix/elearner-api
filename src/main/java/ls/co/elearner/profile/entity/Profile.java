@@ -10,6 +10,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 import java.time.Instant;
+import java.time.LocalDate;
 
 @Getter
 @Setter
@@ -53,4 +54,7 @@ public class Profile extends AuditableEntity {
 
     @Column
     private Instant lastLogin;
+
+    @Column
+    private LocalDate dateOfBirth;
 }

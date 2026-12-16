@@ -8,8 +8,8 @@ import ls.co.elearner.learner.enums.Gender;
 import ls.co.elearner.profile.entity.Profile;
 
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 
 @Getter
 @Setter
@@ -51,12 +51,12 @@ public class Teacher extends AuditableEntity {
     private String photo;
 
     @OneToMany(mappedBy = "teacher", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<TeacherQualification> qualifications = new ArrayList<>();
+    private Set<TeacherQualification> qualifications = new HashSet<>();
 
     @OneToMany(mappedBy = "teacher", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<TeacherSpeciality> specialities = new ArrayList<>();
+    private Set<TeacherSpeciality> specialities = new HashSet<>();
 
     @OneToMany(mappedBy = "teacher", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<TeacherClassAssignment> classAssignments = new ArrayList<>();
+    private Set<TeacherClassAssignment> classAssignments = new HashSet<>();
 
 }

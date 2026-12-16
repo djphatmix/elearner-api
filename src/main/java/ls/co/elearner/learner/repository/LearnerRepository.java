@@ -5,6 +5,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
@@ -12,6 +14,10 @@ import java.util.Optional;
 public interface LearnerRepository extends JpaRepository<Learner, Long> {
 
     Optional<Learner> findByProfileId(Long profileId);
+
+    @Override
+    @EntityGraph(attributePaths = {"profile", "profile.account", "group", "group.grade"})
+    Optional<Learner> findById(Long id);
 
     @EntityGraph(attributePaths = {"profile", "profile.account", "group", "group.grade"})
     Page<Learner> findByProfileAccountId(Long accountId, Pageable pageable);
@@ -25,6 +31,9 @@ public interface LearnerRepository extends JpaRepository<Learner, Long> {
     @EntityGraph(attributePaths = {"profile", "profile.account", "group", "group.grade"})
     Page<Learner> findByProfileAccountIdAndGroupGradeId(Long accountId, Long gradeId, Pageable pageable);
 
+    @EntityGraph(attributePaths = {"profile", "profile.account", "group", "group.grade"})
+    List<Learner> findByProfileAccountId(Long accountId);
+
     boolean existsByGroupId(Long groupId);
 
     long countByProfileAccountIdAndGroupGradeId(Long accountId, Long gradeId);
@@ -32,5 +41,14 @@ public interface LearnerRepository extends JpaRepository<Learner, Long> {
     long countByProfileAccountIdAndGroupIsNull(Long accountId);
 
     long countByProfileAccountId(Long accountId);
+
+    @Query("SELECT l.group.id AS groupId, COUNT(l) AS total FROM Learner l " +
+            "WHERE l.group.id IN :groupIds GROUP BY l.group.id")
+    List<GroupLearnerCount> countByGroupIdIn(@Param("groupIds") List<Long> groupIds);
+
+    interface GroupLearnerCount {
+        Long getGroupId();
+        long getTotal();
+    }
 
 }

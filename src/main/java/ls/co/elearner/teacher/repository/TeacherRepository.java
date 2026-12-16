@@ -10,6 +10,16 @@ import java.util.Optional;
 
 public interface TeacherRepository extends JpaRepository<Teacher, Long> {
 
+    @Override
+    @EntityGraph(attributePaths = {
+            "profile", "profile.account",
+            "qualifications",
+            "specialities", "specialities.subject", "specialities.grades",
+            "classAssignments", "classAssignments.group", "classAssignments.group.grade", "classAssignments.subject"
+    })
+    Optional<Teacher> findById(Long id);
+
+    @EntityGraph(attributePaths = {"profile", "profile.account"})
     Optional<Teacher> findByProfileId(Long profileId);
 
     long countByProfileAccountId(Long accountId);

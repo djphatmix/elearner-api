@@ -1,0 +1,235 @@
+package ls.co.elearner.assessment.service;
+
+import ls.co.elearner.assessment.dto.LearnerProgressResponse;
+import ls.co.elearner.assessment.dto.LearnerProgressResponse.ProgressPoint;
+import ls.co.elearner.assessment.entity.Assessment;
+import ls.co.elearner.assessment.entity.AssessmentKind;
+import ls.co.elearner.assessment.entity.AssessmentMark;
+import ls.co.elearner.assessment.repository.AssessmentMarkRepository;
+import ls.co.elearner.assessment.repository.AssessmentRepository;
+import ls.co.elearner.auth.security.AuthenticatedUser;
+import ls.co.elearner.learner.entity.Learner;
+import ls.co.elearner.learner.repository.LearnerRepository;
+import ls.co.elearner.profile.enums.Role;
+import ls.co.elearner.subject.entity.Subject;
+import ls.co.elearner.teacher.entity.Teacher;
+import ls.co.elearner.teacher.entity.TeacherClassAssignment;
+import ls.co.elearner.teacher.repository.TeacherRepository;
+import ls.co.elearner.term.entity.Term;
+import ls.co.elearner.term.repository.TermRepository;
+import ls.co.elearner.exception.ApiException;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+@Service
+@Transactional(readOnly = true)
+public class LearnerProgressServiceImpl implements LearnerProgressService {
+
+    private static final int PROGRESS_MONTHS = 3;
+    private static final Set<AssessmentKind> KINDS = Set.of(AssessmentKind.ASSIGNMENT, AssessmentKind.TEST, AssessmentKind.EXAM);
+    private static final BigDecimal QUARTER = new BigDecimal("25");
+    private static final BigDecimal HUNDRED = new BigDecimal("100");
+
+    private final LearnerRepository learnerRepository;
+    private final AssessmentRepository assessmentRepository;
+    private final AssessmentMarkRepository assessmentMarkRepository;
+    private final TermRepository termRepository;
+    private final TeacherRepository teacherRepository;
+
+    public LearnerProgressServiceImpl(LearnerRepository learnerRepository,
+                                      AssessmentRepository assessmentRepository,
+                                      AssessmentMarkRepository assessmentMarkRepository,
+                                      TermRepository termRepository,
+                                      TeacherRepository teacherRepository) {
+        this.learnerRepository = learnerRepository;
+        this.assessmentRepository = assessmentRepository;
+        this.assessmentMarkRepository = assessmentMarkRepository;
+        this.termRepository = termRepository;
+        this.teacherRepository = teacherRepository;
+    }
+
+    @Override
+    public LearnerProgressResponse getProgress(AuthenticatedUser caller, Long accountId, Long learnerId, Long subjectId) {
+        Learner learner = learnerRepository.findById(learnerId)
+                .filter(l -> l.getProfile() != null && Objects.equals(l.getProfile().getAccount().getId(), accountId))
+                .orElseThrow(() -> new ApiException("Learner not found", HttpStatus.NOT_FOUND));
+        LocalDate today = LocalDate.now();
+        LocalDate from = YearMonth.from(today).minusMonths(PROGRESS_MONTHS - 1).atDay(1);
+        if (learner.getGroup() == null) {
+            return new LearnerProgressResponse(from, today, List.of(), subjectId, null, List.of());
+        }
+        Long groupId = learner.getGroup().getId();
+        assertTeacherTeachesGroup(caller, groupId);
+
+        List<Assessment> classAssessments = assessmentRepository
+                .findByAccountIdAndGroupIdAndDueDateBetween(accountId, groupId, from, today).stream()
+                .filter(a -> KINDS.contains(a.getKind()))
+                .toList();
+        List<LearnerProgressResponse.SubjectOption> subjectOptions = classAssessments.stream()
+                .map(Assessment::getSubject)
+                .distinct()
+                .sorted(Comparator.comparing(Subject::getName))
+                .map(s -> new LearnerProgressResponse.SubjectOption(s.getId(), s.getName()))
+                .toList();
+        Subject subject = resolveSubject(classAssessments, subjectId);
+        if (subject == null) {
+            return new LearnerProgressResponse(from, today, subjectOptions, subjectId, null, List.of());
+        }
+        List<Assessment> subjectAssessments = classAssessments.stream()
+                .filter(a -> Objects.equals(a.getSubject().getId(), subject.getId()))
+                .toList();
+
+        LocalDate start = termFor(accountId, today).map(Term::getStartDate).orElse(from);
+        Map<Long, List<AssessmentMark>> marksByAssessment = loadMarks(subjectAssessments);
+
+        List<ProgressPoint> points = new ArrayList<>();
+        for (int i = PROGRESS_MONTHS - 1; i >= 0; i--) {
+            YearMonth ym = YearMonth.from(today).minusMonths(i);
+            LocalDate monthStart = ym.atDay(1);
+            LocalDate monthEnd = ym.atEndOfMonth();
+            LocalDate windowStart = monthStart.isBefore(start) ? start : monthStart;
+            LocalDate windowEnd = monthEnd.isAfter(today) ? today : monthEnd;
+            points.add(buildPoint(learnerId, groupId, subjectAssessments, marksByAssessment,
+                    windowStart, windowEnd, monthStart, monthEnd));
+        }
+        return new LearnerProgressResponse(from, today, subjectOptions, subject.getId(), subject.getName(), points);
+    }
+
+    private ProgressPoint buildPoint(Long learnerId, Long groupId, List<Assessment> assessments,
+                                     Map<Long, List<AssessmentMark>> marksByAssessment,
+                                     LocalDate windowStart, LocalDate windowEnd,
+                                     LocalDate monthStart, LocalDate monthEnd) {
+        List<Assessment> inWindow = assessments.stream()
+                .filter(a -> !a.getDueDate().isBefore(windowStart) && !a.getDueDate().isAfter(windowEnd))
+                .toList();
+
+        Map<Long, BigDecimal> learnerAverages = new HashMap<>();
+        Map<Long, List<Long>> learnerIds = new HashMap<>();
+        for (Assessment a : inWindow) {
+            for (AssessmentMark m : marksByAssessment.getOrDefault(a.getId(), List.of())) {
+                learnerIds.computeIfAbsent(m.getLearner().getId(), k -> new ArrayList<>()).add(a.getId());
+            }
+        }
+        for (Long id : learnerIds.keySet()) {
+            BigDecimal avg = averageFor(id, inWindow, marksByAssessment);
+            if (avg != null) {
+                learnerAverages.put(id, avg);
+            }
+        }
+
+        BigDecimal learnerAverage = learnerAverages.get(learnerId);
+        BigDecimal classAverage = learnerAverages.isEmpty() ? null : mean(learnerAverages.values());
+        Integer position = null;
+        if (learnerAverage != null) {
+            position = denseRank(learnerAverages, learnerId);
+        }
+        int classSize = (int) learnerAverages.size();
+        return new ProgressPoint(monthStart, monthEnd, scale(learnerAverage), scale(classAverage), position, classSize);
+    }
+
+    private BigDecimal averageFor(Long learnerId, List<Assessment> assessments,
+                                  Map<Long, List<AssessmentMark>> marksByAssessment) {
+        Map<AssessmentKind, List<BigDecimal>> percents = new EnumMap<>(AssessmentKind.class);
+        for (AssessmentKind kind : KINDS) {
+            List<BigDecimal> results = new ArrayList<>();
+            for (Assessment a : assessments) {
+                if (a.getKind() != kind) {
+                    continue;
+                }
+                marksByAssessment.getOrDefault(a.getId(), List.of()).stream()
+                        .filter(m -> m.getLearner().getId().equals(learnerId))
+                        .findFirst()
+                        .ifPresent(m -> results.add(m.getScore().multiply(HUNDRED)
+                                .divide(a.getMaxScore(), 4, RoundingMode.HALF_UP)));
+            }
+            if (!results.isEmpty()) {
+                percents.put(kind, List.of(mean(results)));
+            }
+        }
+        if (percents.isEmpty()) {
+            return null;
+        }
+        BigDecimal weightedSum = BigDecimal.ZERO;
+        BigDecimal weightTotal = BigDecimal.ZERO;
+        for (Map.Entry<AssessmentKind, List<BigDecimal>> e : percents.entrySet()) {
+            weightedSum = weightedSum.add(e.getValue().get(0).multiply(QUARTER));
+            weightTotal = weightTotal.add(QUARTER);
+        }
+        return weightedSum.divide(weightTotal, 4, RoundingMode.HALF_UP);
+    }
+
+    private static Integer denseRank(Map<Long, BigDecimal> averages, Long learnerId) {
+        List<BigDecimal> distinct = averages.values().stream()
+                .distinct()
+                .sorted(Comparator.reverseOrder())
+                .toList();
+        return distinct.indexOf(averages.get(learnerId)) + 1;
+    }
+
+    private static BigDecimal mean(java.util.Collection<BigDecimal> values) {
+        BigDecimal sum = values.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+        return sum.divide(BigDecimal.valueOf(values.size()), 4, RoundingMode.HALF_UP);
+    }
+
+    private static BigDecimal scale(BigDecimal value) {
+        return value == null ? null : value.setScale(1, RoundingMode.HALF_UP);
+    }
+
+    private static Subject resolveSubject(List<Assessment> assessments, Long subjectId) {
+        List<Subject> subjects = assessments.stream()
+                .map(Assessment::getSubject)
+                .distinct()
+                .sorted(Comparator.comparing(Subject::getName))
+                .collect(Collectors.toList());
+        if (subjectId == null) {
+            return subjects.isEmpty() ? null : subjects.get(0);
+        }
+        return subjects.stream().filter(s -> s.getId().equals(subjectId)).findFirst().orElse(null);
+    }
+
+    private java.util.Optional<Term> termFor(Long accountId, LocalDate today) {
+        return termRepository.findByAccountId(accountId, Sort.by("startDate")).stream()
+                .filter(t -> !today.isBefore(t.getStartDate()) && !today.isAfter(t.getEndDate().toLocalDate()))
+                .findFirst();
+    }
+
+    private void assertTeacherTeachesGroup(AuthenticatedUser caller, Long groupId) {
+        if (caller == null || caller.role() != Role.TEACHER) {
+            return;
+        }
+        Teacher teacher = teacherRepository.findByProfileId(caller.profileId())
+                .orElseThrow(() -> new ApiException("Teacher profile not found", HttpStatus.FORBIDDEN));
+        boolean teachesClass = teacher.getClassAssignments().stream()
+                .map(TeacherClassAssignment::getGroup)
+                .filter(Objects::nonNull)
+                .anyMatch(group -> Objects.equals(group.getId(), groupId));
+        if (!teachesClass) {
+            throw new ApiException("You can only view progress for classes you teach", HttpStatus.FORBIDDEN);
+        }
+    }
+
+    private Map<Long, List<AssessmentMark>> loadMarks(List<Assessment> assessments) {
+        if (assessments.isEmpty()) {
+            return Map.of();
+        }
+        List<Long> ids = assessments.stream().map(Assessment::getId).toList();
+        return assessmentMarkRepository.findByAssessmentIdIn(ids).stream()
+                .collect(Collectors.groupingBy(m -> m.getAssessment().getId()));
+    }
+}

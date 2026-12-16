@@ -31,6 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
 import java.time.Instant;
+import java.time.LocalDate;
 
 @RestController
 @RequestMapping("/api/profiles")
@@ -63,7 +64,7 @@ public class ProfileController {
                 request.lastName(),
                 request.contactNumber(),
                 request.emailAddress());
-        Profile profile = profileService.createProfile(account, administrator, request.role(), Instant.now());
+        Profile profile = profileService.createProfile(account, administrator, request.role(), Instant.now(), request.dateOfBirth());
 
         return ResponseEntity.created(URI.create("/api/profiles/" + profile.getId())).build();
     }
@@ -77,6 +78,20 @@ public class ProfileController {
         var pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
         return ProfileMapper.toPageResponse(
                 profileService.getProfilesByAccountAndRole(accountId, role, pageable));
+    }
+
+    @GetMapping("/all")
+    public ProfilePageResponse getAllProfiles(
+            @RequestParam Long accountId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        var pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        return ProfileMapper.toPageResponse(profileService.getProfilesByAccount(accountId, pageable));
+    }
+
+    @GetMapping("/{id}")
+    public ProfileResponse getProfile(@PathVariable Long id) {
+        return ProfileMapper.toResponse(profileService.getProfile(id));
     }
 
     @PutMapping("/{id}/status")
@@ -95,7 +110,8 @@ public class ProfileController {
                 request.firstName(),
                 request.lastName(),
                 request.contactNumber(),
-                request.emailAddress()));
+                request.emailAddress(),
+                request.dateOfBirth()));
     }
 
     @DeleteMapping("/{id}")

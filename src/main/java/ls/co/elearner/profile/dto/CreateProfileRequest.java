@@ -6,6 +6,8 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import ls.co.elearner.profile.enums.Role;
 
+import java.time.LocalDate;
+
 public record CreateProfileRequest(
         @NotNull(message = "The account is required")
         Long accountId,
@@ -23,6 +25,8 @@ public record CreateProfileRequest(
         String contactNumber,
 
         @NotBlank(message = "Enter a valid email address") @Email(message = "Enter a valid email address") @Size(max = 120, message = "The email address is too long")
-        String emailAddress
+        String emailAddress,
+
+        LocalDate dateOfBirth
 ) {
 }

@@ -9,12 +9,13 @@ import ls.co.elearner.grade.entity.Grade;
 import ls.co.elearner.grade.entity.Group;
 
 import java.util.List;
+import java.util.Map;
 
 public interface GradeService {
 
     Grade createGrade(CreateGradeRequest request);
 
-    List<Grade> createGrades(Long accountId, List<String> names, List<String> skipped);
+    List<Grade> createGrades(Long accountId, List<String> names, boolean multiGrouped, List<String> skipped);
 
     List<Grade> listGrades(Long accountId);
 
@@ -30,6 +31,8 @@ public interface GradeService {
 
     List<Group> listGroups(Long gradeId);
 
+    List<Group> listGroupsForAccount(Long accountId);
+
     Group addGroup(Long gradeId, CreateGroupRequest request);
 
     Group updateGroup(Long gradeId, Long groupId, CreateGroupRequest request);
@@ -37,4 +40,6 @@ public interface GradeService {
     void deleteGroup(Long gradeId, Long groupId);
 
     Group getGroupForAccount(Long groupId, Long accountId);
+
+    Map<Long, Long> countLearnersByGroupIds(List<Long> groupIds);
 }

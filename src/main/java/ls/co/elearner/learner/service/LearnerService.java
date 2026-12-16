@@ -1,5 +1,6 @@
 package ls.co.elearner.learner.service;
 
+import ls.co.elearner.learner.dto.AllocateLearnersRequest;
 import ls.co.elearner.learner.dto.CreateLearnerRequest;
 import ls.co.elearner.learner.dto.UpdateLearnerRequest;
 import ls.co.elearner.learner.entity.Learner;
@@ -17,9 +18,15 @@ public interface LearnerService {
 
     void updateLearner(Long learnerId, UpdateLearnerRequest updateLearnerRequest);
 
+    void allocateLearners(AllocateLearnersRequest allocateLearnersRequest);
+
+    List<Learner> listAllocations(Long accountId);
+
     void deleteLearner(Long learnerId);
 
     Learner getLearner(Long learnerId);
+
+    Learner getLearnerByProfile(Long profileId);
 
     List<LearnerGroupAllocation> listAllocationHistory(Long learnerId);
 }

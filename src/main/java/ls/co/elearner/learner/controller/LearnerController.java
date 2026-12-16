@@ -1,8 +1,11 @@
 package ls.co.elearner.learner.controller;
 
 import jakarta.validation.Valid;
+import ls.co.elearner.learner.dto.AllocateLearnersRequest;
 import ls.co.elearner.learner.dto.AllocationHistoryResponse;
 import ls.co.elearner.learner.dto.CreateLearnerRequest;
+import ls.co.elearner.learner.dto.LearnerAllocationResponse;
+import ls.co.elearner.learner.dto.LearnerListItemResponse;
 import ls.co.elearner.learner.dto.LearnerResponse;
 import ls.co.elearner.learner.dto.UpdateLearnerRequest;
 import ls.co.elearner.learner.mapper.LearnerGroupAllocationMapper;
@@ -41,8 +44,18 @@ public class LearnerController {
             @RequestParam(required = false) Boolean unassignedOnly,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
-        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "profile.createdAt"));
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
         return LearnerMapper.toResponse(learnerService.listLearners(accountId, gradeId, groupId, unassignedOnly, pageable));
+    }
+
+    @GetMapping("/{id}")
+    public LearnerListItemResponse getLearner(@PathVariable Long id) {
+        return LearnerMapper.toListItemResponse(learnerService.getLearner(id));
+    }
+
+    @GetMapping("/by-profile/{profileId}")
+    public LearnerListItemResponse getLearnerByProfile(@PathVariable Long profileId) {
+        return LearnerMapper.toListItemResponse(learnerService.getLearnerByProfile(profileId));
     }
 
     @GetMapping("/{id}/allocation-history")
@@ -56,6 +69,21 @@ public class LearnerController {
     public void updateLearner(@PathVariable Long id,
                               @Valid @RequestBody UpdateLearnerRequest updateLearnerRequest) {
         learnerService.updateLearner(id, updateLearnerRequest);
+    }
+
+    @GetMapping("/allocation")
+    public List<LearnerAllocationResponse> listAllocations(@RequestParam Long accountId) {
+        return learnerService.listAllocations(accountId).stream()
+                .map(learner -> new LearnerAllocationResponse(
+                        learner.getId(),
+                        learner.getGroup() == null ? null : learner.getGroup().getId(),
+                        learner.getGroup() == null ? null : learner.getGroup().getGrade().getId()))
+                .toList();
+    }
+
+    @PutMapping("/allocation")
+    public void allocateLearners(@Valid @RequestBody AllocateLearnersRequest allocateLearnersRequest) {
+        learnerService.allocateLearners(allocateLearnersRequest);
     }
 
     @DeleteMapping("/{id}")

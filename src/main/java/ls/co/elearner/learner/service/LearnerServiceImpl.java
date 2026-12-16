@@ -8,6 +8,7 @@ import ls.co.elearner.account.service.AccountService;
 import ls.co.elearner.exception.ApiException;
 import ls.co.elearner.grade.entity.Group;
 import ls.co.elearner.grade.service.GradeService;
+import ls.co.elearner.learner.dto.AllocateLearnersRequest;
 import ls.co.elearner.learner.dto.CreateLearnerRequest;
 import ls.co.elearner.learner.dto.UpdateLearnerRequest;
 import ls.co.elearner.learner.entity.Learner;
@@ -78,6 +79,12 @@ public class LearnerServiceImpl implements LearnerService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<Learner> listAllocations(Long accountId) {
+        return learnerRepository.findByProfileAccountId(accountId);
+    }
+
+    @Override
     @Transactional
     public void updateLearner(Long learnerId, UpdateLearnerRequest updateLearnerRequest) {
         Learner learner = getLearner(learnerId);
@@ -95,13 +102,23 @@ public class LearnerServiceImpl implements LearnerService {
         setIfPresent(updateLearnerRequest.contactNumber(), profile::setContactNumber);
         setIfPresent(updateLearnerRequest.gender(), learner::setGender);
         setIfPresent(updateLearnerRequest.dateOfBirth(), learner::setDateOfBirth);
-        setIfPresent(updateLearnerRequest.photo(), photo -> learner.setPhoto(blankToNull(photo)));
         if (updateLearnerRequest.groupId() != null) {
             assignToGroup(learner, updateLearnerRequest.groupId(), profile.getAccount().getId(),
                     updateLearnerRequest.performedBy());
         }
 
         learnerRepository.save(learner);
+    }
+
+    @Override
+    @Transactional
+    public void allocateLearners(AllocateLearnersRequest allocateLearnersRequest) {
+        for (AllocateLearnersRequest.LearnerAllocation allocation : allocateLearnersRequest.allocations()) {
+            Learner learner = getLearner(allocation.learnerId());
+            assignToGroup(learner, allocation.groupId(), learner.getProfile().getAccount().getId(),
+                    allocateLearnersRequest.performedBy());
+            learnerRepository.save(learner);
+        }
     }
 
     @Override
@@ -116,6 +133,13 @@ public class LearnerServiceImpl implements LearnerService {
     public Learner getLearner(Long learnerId) {
         return learnerRepository.findById(learnerId)
                 .orElseThrow(() -> new ApiException("Learner with id " + learnerId + " not found", HttpStatus.NOT_FOUND));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Learner getLearnerByProfile(Long profileId) {
+        return learnerRepository.findByProfileId(profileId)
+                .orElseThrow(() -> new ApiException("Learner for profile " + profileId + " not found", HttpStatus.NOT_FOUND));
     }
 
     @Override

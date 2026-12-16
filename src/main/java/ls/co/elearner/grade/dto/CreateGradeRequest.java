@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Size;
 
 public record CreateGradeRequest(
         @NotNull Long accountId,
-        @NotBlank @Size(max = 80) String name
+        @NotBlank @Size(max = 80) String name,
+        boolean multiGrouped
 ) {
 }
