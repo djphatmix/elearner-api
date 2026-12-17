@@ -1,0 +1,2 @@
+ALTER TABLE assessment
+    ALTER COLUMN title TYPE VARCHAR(500);

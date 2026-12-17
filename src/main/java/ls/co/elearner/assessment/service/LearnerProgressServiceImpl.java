@@ -43,6 +43,8 @@ public class LearnerProgressServiceImpl implements LearnerProgressService {
 
     private static final int PROGRESS_MONTHS = 3;
     private static final Set<AssessmentKind> KINDS = Set.of(AssessmentKind.ASSIGNMENT, AssessmentKind.TEST, AssessmentKind.EXAM);
+    private static final Set<AssessmentKind> TRACKED_KINDS = Set.of(AssessmentKind.ASSIGNMENT, AssessmentKind.TEST,
+            AssessmentKind.EXAM, AssessmentKind.MOCK_EXAM, AssessmentKind.PRACTICE_TEST);
     private static final BigDecimal QUARTER = new BigDecimal("25");
     private static final BigDecimal HUNDRED = new BigDecimal("100");
 
@@ -79,7 +81,7 @@ public class LearnerProgressServiceImpl implements LearnerProgressService {
 
         List<Assessment> classAssessments = assessmentRepository
                 .findByAccountIdAndGroupIdAndDueDateBetween(accountId, groupId, from, today).stream()
-                .filter(a -> KINDS.contains(a.getKind()))
+                .filter(a -> TRACKED_KINDS.contains(a.getKind()))
                 .toList();
         List<LearnerProgressResponse.SubjectOption> subjectOptions = classAssessments.stream()
                 .map(Assessment::getSubject)
@@ -149,7 +151,7 @@ public class LearnerProgressServiceImpl implements LearnerProgressService {
         for (AssessmentKind kind : KINDS) {
             List<BigDecimal> results = new ArrayList<>();
             for (Assessment a : assessments) {
-                if (a.getKind() != kind) {
+                if (bucketOf(a.getKind()) != kind) {
                     continue;
                 }
                 marksByAssessment.getOrDefault(a.getId(), List.of()).stream()
@@ -172,6 +174,13 @@ public class LearnerProgressServiceImpl implements LearnerProgressService {
             weightTotal = weightTotal.add(QUARTER);
         }
         return weightedSum.divide(weightTotal, 4, RoundingMode.HALF_UP);
+    }
+
+    private static AssessmentKind bucketOf(AssessmentKind kind) {
+        return switch (kind) {
+            case MOCK_EXAM, PRACTICE_TEST -> AssessmentKind.TEST;
+            default -> kind;
+        };
     }
 
     private static Integer denseRank(Map<Long, BigDecimal> averages, Long learnerId) {

@@ -80,6 +80,17 @@ public class ProfileServiceImpl implements ProfileService {
 
     @Override
     @Transactional
+    public Profile updateProfileRole(Long profileId, Role role) {
+        Profile profile = getProfile(profileId);
+        if (role == Role.SUPER_ADMIN) {
+            throw new ApiException("Super admin role cannot be assigned", HttpStatus.BAD_REQUEST);
+        }
+        profile.setRole(role);
+        return profileRepository.save(profile);
+    }
+
+    @Override
+    @Transactional
     public Profile updateProfile(Long profileId, String firstName, String lastName, String contactNumber, String emailAddress, LocalDate dateOfBirth) {
         Profile profile = getProfile(profileId);
         String normalisedEmailAddress = normaliseEmailAddress(emailAddress);

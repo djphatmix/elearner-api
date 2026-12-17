@@ -30,6 +30,8 @@ public interface ProfileService {
 
     Profile updateProfileStatus(Long profileId, AccountStatus status);
 
+    Profile updateProfileRole(Long profileId, Role role);
+
     Profile updateProfile(Long profileId, String firstName, String lastName, String contactNumber, String emailAddress, LocalDate dateOfBirth);
 
     void deleteProfileById(Long profileId);

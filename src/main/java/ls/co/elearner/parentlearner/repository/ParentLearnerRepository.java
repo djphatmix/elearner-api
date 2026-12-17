@@ -9,7 +9,7 @@ import java.util.Optional;
 
 public interface ParentLearnerRepository extends JpaRepository<ParentLearner, Long> {
 
-    @EntityGraph(attributePaths = {"learner", "learner.profile", "learner.group"})
+    @EntityGraph(attributePaths = {"learner", "learner.profile", "learner.group", "learner.group.grade"})
     List<ParentLearner> findByProfileId(Long profileId);
 
     Optional<ParentLearner> findByProfileIdAndLearnerId(Long profileId, Long learnerId);

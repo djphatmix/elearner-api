@@ -4,6 +4,9 @@ import jakarta.validation.Valid;
 import ls.co.elearner.auth.security.AuthContext;
 import ls.co.elearner.auth.security.AuthenticatedUser;
 import ls.co.elearner.grade.service.GradeService;
+import ls.co.elearner.subject.dto.SubjectTopicUsage;
+import ls.co.elearner.subject.dto.SubjectTopicsResponse;
+import ls.co.elearner.teacher.dto.AddClassSubjectTopicRequest;
 import ls.co.elearner.teacher.dto.CreateTeacherRequest;
 import ls.co.elearner.teacher.dto.TeacherClassAssignmentRequest;
 import ls.co.elearner.teacher.dto.TeacherClassAssignmentResponse;
@@ -82,6 +85,23 @@ public class TeacherController {
     public List<TeacherClassAssignmentResponse> getOwnClassAssignments(@PathVariable Long profileId) {
         AuthenticatedUser caller = AuthContext.get();
         return toResponsesWithLearnerCounts(teacherService.getOwnClassAssignments(profileId, caller));
+    }
+
+    @GetMapping("/{profileId}/assessments/subjects/{subjectId}/topics")
+    public SubjectTopicsResponse getClassSubjectTopics(@PathVariable Long profileId,
+                                                       @PathVariable Long subjectId,
+                                                       @RequestParam Long groupId) {
+        return teacherService.getClassSubjectTopics(profileId, AuthContext.get(), groupId, subjectId);
+    }
+
+    @PostMapping(value = "/{profileId}/assessments/subjects/{subjectId}/topics",
+            consumes = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    public SubjectTopicUsage addClassSubjectTopic(@PathVariable Long profileId,
+                                                  @PathVariable Long subjectId,
+                                                  @Valid @RequestBody AddClassSubjectTopicRequest request) {
+        return teacherService.addClassSubjectTopic(profileId, AuthContext.get(), request.groupId(), subjectId,
+                request.name());
     }
 
     @GetMapping("/{profileId}/timetable")

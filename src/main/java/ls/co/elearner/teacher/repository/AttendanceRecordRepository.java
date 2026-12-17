@@ -15,4 +15,10 @@ public interface AttendanceRecordRepository extends JpaRepository<AttendanceReco
     List<AttendanceRecord> findByTimetableEntryIdInAndLessonDate(List<Long> timetableEntryIds, LocalDate lessonDate);
 
     List<AttendanceRecord> findByTimetableEntryIdAndLearnerIdAndLessonDate(Long timetableEntryId, Long learnerId, LocalDate lessonDate);
+
+    @EntityGraph(attributePaths = {"timetableEntry", "timetableEntry.group", "timetableEntry.period"})
+    List<AttendanceRecord> findByTimetableEntryTeacherProfileIdAndLessonDate(Long profileId, LocalDate lessonDate);
+
+    @EntityGraph(attributePaths = {"learner"})
+    List<AttendanceRecord> findByTimetableEntryIdAndLessonDateAndLearnerIdIn(Long timetableEntryId, LocalDate lessonDate, List<Long> learnerIds);
 }

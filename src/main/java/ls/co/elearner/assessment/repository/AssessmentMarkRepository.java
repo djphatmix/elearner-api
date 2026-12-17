@@ -10,4 +10,8 @@ public interface AssessmentMarkRepository extends JpaRepository<AssessmentMark, 
     List<AssessmentMark> findByAssessmentIdIn(List<Long> assessmentIds);
 
     List<AssessmentMark> findByAssessmentIdInAndLearnerId(List<Long> assessmentIds, Long learnerId);
+
+    List<AssessmentMark> findByAssessmentId(Long assessmentId);
+
+    void deleteByAssessmentId(Long assessmentId);
 }

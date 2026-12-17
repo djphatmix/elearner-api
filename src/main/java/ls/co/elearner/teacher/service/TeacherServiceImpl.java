@@ -12,13 +12,17 @@ import ls.co.elearner.profile.entity.Profile;
 import ls.co.elearner.profile.enums.Role;
 import ls.co.elearner.profile.mapper.ProfileMapper;
 import ls.co.elearner.profile.service.ProfileService;
+import ls.co.elearner.subject.dto.SubjectTopicUsage;
+import ls.co.elearner.subject.dto.SubjectTopicsResponse;
 import ls.co.elearner.subject.entity.Subject;
 import ls.co.elearner.subject.repository.SubjectRepository;
+import ls.co.elearner.subject.service.SubjectService;
 import ls.co.elearner.teacher.dto.*;
 import ls.co.elearner.teacher.entity.Teacher;
 import ls.co.elearner.teacher.entity.TeacherClassAssignment;
 import ls.co.elearner.teacher.entity.TeacherQualification;
 import ls.co.elearner.teacher.entity.TeacherSpeciality;
+import ls.co.elearner.teacher.repository.TeacherClassAssignmentRepository;
 import ls.co.elearner.teacher.repository.TeacherRepository;
 import ls.co.elearner.timetable.entity.TimetableEntry;
 import ls.co.elearner.timetable.repository.TimetableEntryRepository;
@@ -47,6 +51,8 @@ public class TeacherServiceImpl implements TeacherService {
     private final GradeRepository gradeRepository;
     private final GroupRepository groupRepository;
     private final SubjectRepository subjectRepository;
+    private final SubjectService subjectService;
+    private final TeacherClassAssignmentRepository teacherClassAssignmentRepository;
     private final TimetableEntryRepository timetableEntryRepository;
     private final ActivityService activityService;
     private final ActivityActor activityActor;
@@ -57,12 +63,16 @@ public class TeacherServiceImpl implements TeacherService {
                               GradeRepository gradeRepository,
                               GroupRepository groupRepository,
                               SubjectRepository subjectRepository,
+                              SubjectService subjectService,
+                              TeacherClassAssignmentRepository teacherClassAssignmentRepository,
                               TimetableEntryRepository timetableEntryRepository,
                               ActivityService activityService,
                               ActivityActor activityActor) {
         this.activityService = activityService;
         this.activityActor = activityActor;
         this.timetableEntryRepository = timetableEntryRepository;
+        this.teacherClassAssignmentRepository = teacherClassAssignmentRepository;
+        this.subjectService = subjectService;
         this.teacherRepository = teacherRepository;
         this.profileService = profileService;
         this.accountService = accountService;
@@ -244,6 +254,48 @@ public class TeacherServiceImpl implements TeacherService {
             throw new ApiException("You can only view your own classes and timetable", HttpStatus.FORBIDDEN);
         }
         return teacher;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public SubjectTopicsResponse getClassSubjectTopics(Long profileId, AuthenticatedUser caller,
+                                                       Long groupId, Long subjectId) {
+        Group group = requireTaughtGroup(profileId, caller, groupId, subjectId);
+        return subjectService.getSubjectTopics(group.getGrade().getAccount().getId(), subjectId,
+                group.getGrade().getId());
+    }
+
+    @Override
+    @Transactional
+    public SubjectTopicUsage addClassSubjectTopic(Long profileId, AuthenticatedUser caller,
+                                                  Long groupId, Long subjectId, String name) {
+        Group group = requireTaughtGroup(profileId, caller, groupId, subjectId);
+        return subjectService.addGradeTopic(group.getGrade().getAccount().getId(), subjectId,
+                group.getGrade().getId(), name);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Subject> getTaughtSubjects(Long profileId, AuthenticatedUser caller, Long groupId) {
+        requireAccessibleTeacher(profileId, caller);
+        return timetableEntryRepository.findByTeacherProfileIdOrderByPeriodStartTimeAsc(profileId)
+                .stream()
+                .filter(lesson -> lesson.getGroup().getId().equals(groupId))
+                .map(TimetableEntry::getSubject)
+                .distinct()
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Group requireTaughtGroup(Long profileId, AuthenticatedUser caller, Long groupId, Long subjectId) {
+        requireAccessibleTeacher(profileId, caller);
+        // Same source as getOwnClassAssignments: the teacher's timetable lessons define their classes.
+        if (!timetableEntryRepository.existsByTeacherProfileIdAndGroupIdAndSubjectId(profileId, groupId, subjectId)) {
+            throw new ApiException("You do not teach this subject to this class", HttpStatus.FORBIDDEN);
+        }
+        return groupRepository.findById(groupId)
+                .orElseThrow(() -> new ApiException("Class with id " + groupId + " not found", HttpStatus.NOT_FOUND));
     }
 
 

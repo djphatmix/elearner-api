@@ -3,9 +3,11 @@ package ls.co.elearner.parentlearner.controller;
 import ls.co.elearner.auth.security.AuthContext;
 import ls.co.elearner.exception.ApiException;
 import ls.co.elearner.learner.dto.LearnerListItemResponse;
+import ls.co.elearner.learner.repository.LearnerRepository;
 import ls.co.elearner.learner.mapper.LearnerMapper;
 import ls.co.elearner.parentlearner.service.ParentLearnerService;
 import ls.co.elearner.profile.enums.Role;
+import ls.co.elearner.profile.repository.ProfileRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -23,9 +25,15 @@ import java.util.List;
 public class ParentLearnerController {
 
     private final ParentLearnerService parentLearnerService;
+    private final ProfileRepository profileRepository;
+    private final LearnerRepository learnerRepository;
 
-    public ParentLearnerController(ParentLearnerService parentLearnerService) {
+    public ParentLearnerController(ParentLearnerService parentLearnerService,
+                                   ProfileRepository profileRepository,
+                                   LearnerRepository learnerRepository) {
         this.parentLearnerService = parentLearnerService;
+        this.profileRepository = profileRepository;
+        this.learnerRepository = learnerRepository;
     }
 
     @GetMapping("/me/children")
@@ -53,13 +61,31 @@ public class ParentLearnerController {
     @PostMapping("/{parentProfileId}/children/{learnerId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void linkChild(@PathVariable Long parentProfileId, @PathVariable Long learnerId) {
+        requireAdminOfSameSchool(parentProfileId, learnerId);
         parentLearnerService.linkChild(parentProfileId, learnerId);
     }
 
     @DeleteMapping("/{parentProfileId}/children/{learnerId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void unlinkChild(@PathVariable Long parentProfileId, @PathVariable Long learnerId) {
+        requireAdminOfSameSchool(parentProfileId, learnerId);
         parentLearnerService.unlinkChild(parentProfileId, learnerId);
+    }
+
+    private void requireAdminOfSameSchool(Long parentProfileId, Long learnerId) {
+        var caller = AuthContext.get();
+        if (caller == null || caller.role() != Role.ADMIN) {
+            return;
+        }
+        var parent = profileRepository.findById(parentProfileId)
+                .orElseThrow(() -> new ApiException("Parent profile not found", HttpStatus.NOT_FOUND));
+        var learner = learnerRepository.findById(learnerId)
+                .orElseThrow(() -> new ApiException("Learner not found", HttpStatus.NOT_FOUND));
+        var parentAccountId = parent.getAccount().getId();
+        var learnerAccountId = learner.getProfile().getAccount().getId();
+        if (!caller.accountId().equals(parentAccountId) || !caller.accountId().equals(learnerAccountId)) {
+            throw new ApiException("You can only link users of your own school", HttpStatus.FORBIDDEN);
+        }
     }
 
     private Long currentProfileId() {

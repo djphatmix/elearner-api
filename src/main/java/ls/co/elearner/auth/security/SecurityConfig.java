@@ -39,7 +39,20 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/accounts/*").authenticated()
                         // An admin may create profiles for their own school (checked in the controller).
                         .requestMatchers(HttpMethod.POST, "/api/profiles").hasAnyRole("SUPER_ADMIN", "ADMIN")
+                        // Admins may list, view and edit profiles in their own school (checked in the controller).
+                        .requestMatchers(HttpMethod.GET, "/api/profiles", "/api/profiles/all", "/api/profiles/*")
+                                .hasAnyRole("SUPER_ADMIN", "ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/profiles/*", "/api/profiles/*/status", "/api/profiles/*/role")
+                                .hasAnyRole("SUPER_ADMIN", "ADMIN")
                         .requestMatchers("/api/accounts/**", "/api/profiles/**").hasRole("SUPER_ADMIN")
+                        // Teachers record attendance for their own lessons (ownership checked in the service).
+                        .requestMatchers("/api/teachers/*/attendance/**").hasAnyRole("ADMIN", "TEACHER")
+                        // Teachers manage assessments for classes and subjects they teach (checked in the service).
+                        .requestMatchers("/api/teachers/*/assessments/**").hasAnyRole("ADMIN", "TEACHER")
+                        // Teachers manage class notes for classes they teach (checked in the service).
+                        .requestMatchers("/api/teachers/*/notes/**").hasAnyRole("ADMIN", "TEACHER")
+                        // Teachers post and read announcements for classes they teach (checked in the service).
+                        .requestMatchers("/api/teachers/*/announcements/**").hasAnyRole("ADMIN", "TEACHER")
                         // Teachers can look up school data (learners, teachers, grades, events, periods, terms,
                         // and the learner sub-resources nested under /api/learners/**) but only admins can change it.
                         .requestMatchers(HttpMethod.GET,

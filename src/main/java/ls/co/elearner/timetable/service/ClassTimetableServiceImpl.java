@@ -124,11 +124,11 @@ public class ClassTimetableServiceImpl implements ClassTimetableService {
         for (TimetableEntry entry : toSave) {
             Subject previous = previousSubjects.get(slotKey(entry.getDayOfWeek(), entry.getPeriod().getId()));
             if (previous == null) {
-                activityService.record(accountId, userName, "added period " + entry.getPeriod().getName()
-                        + " subject " + entry.getSubject().getName()
+                activityService.record(accountId, userName, "added " + entry.getSubject().getName()
+                        + " to " + entry.getPeriod().getName()
                         + " in " + group.getName(), entry.getSubject().getName());
             } else if (!previous.getId().equals(entry.getSubject().getId())) {
-                activityService.record(accountId, userName, "changed period " + entry.getPeriod().getName()
+                activityService.record(accountId, userName, "changed " + entry.getPeriod().getName()
                         + " subject from " + previous.getName() + " to " + entry.getSubject().getName()
                         + " in " + group.getName(), null);
             }
@@ -142,7 +142,7 @@ public class ClassTimetableServiceImpl implements ClassTimetableService {
                 activityService.record(accountId, userName, "changed " + entry.getSubject().getName()
                         + " teacher from " + from + " to " + to
                         + " for " + entry.getPeriod().getName()
-                        + " (Grade " + group.getName() + ")", null);
+                        + " (" + group.getName() + ")", null);
             }
         }
         if (!existingBySlot.isEmpty()) {

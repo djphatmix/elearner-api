@@ -1,6 +1,10 @@
 package ls.co.elearner.teacher.service;
 
 import ls.co.elearner.auth.security.AuthenticatedUser;
+import ls.co.elearner.grade.entity.Group;
+import ls.co.elearner.subject.entity.Subject;
+import ls.co.elearner.subject.dto.SubjectTopicUsage;
+import ls.co.elearner.subject.dto.SubjectTopicsResponse;
 import ls.co.elearner.teacher.dto.CreateTeacherRequest;
 import ls.co.elearner.teacher.dto.TeacherClassAssignmentRequest;
 import ls.co.elearner.teacher.dto.TeacherQualificationDto;
@@ -50,6 +54,15 @@ public interface TeacherService {
     List<TimetableEntry> getOwnTimetable(Long profileId, AuthenticatedUser caller);
 
     Teacher getTeacherByProfile(Long profileId, AuthenticatedUser caller);
+
+    SubjectTopicsResponse getClassSubjectTopics(Long profileId, AuthenticatedUser caller, Long groupId, Long subjectId);
+
+    Group requireTaughtGroup(Long profileId, AuthenticatedUser caller, Long groupId, Long subjectId);
+
+    List<Subject> getTaughtSubjects(Long profileId, AuthenticatedUser caller, Long groupId);
+
+    SubjectTopicUsage addClassSubjectTopic(Long profileId, AuthenticatedUser caller, Long groupId, Long subjectId,
+                                           String name);
 
     List<TeacherClassAssignment> replaceClassAssignments(Long teacherId,
                                                          List<TeacherClassAssignmentRequest> requests);

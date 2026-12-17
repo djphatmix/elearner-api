@@ -16,6 +16,7 @@ import lombok.Setter;
 import ls.co.elearner.learner.entity.Learner;
 import ls.co.elearner.timetable.entity.TimetableEntry;
 
+import java.time.Instant;
 import java.time.LocalDate;
 
 @Getter
@@ -44,4 +45,7 @@ public class AttendanceRecord {
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 16)
     private Status status;
+
+    @Column(name = "recorded_at")
+    private Instant recordedAt;
 }

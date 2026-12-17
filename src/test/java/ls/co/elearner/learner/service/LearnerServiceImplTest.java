@@ -2,6 +2,8 @@ package ls.co.elearner.learner.service;
 
 import ls.co.elearner.account.entity.Account;
 import ls.co.elearner.account.service.AccountService;
+import ls.co.elearner.activity.service.ActivityActor;
+import ls.co.elearner.activity.service.ActivityService;
 import ls.co.elearner.exception.ApiException;
 import ls.co.elearner.grade.entity.Grade;
 import ls.co.elearner.grade.entity.Group;
@@ -52,6 +54,12 @@ class LearnerServiceImplTest {
 
     @Mock
     private GradeService gradeService;
+
+    @Mock
+    private ActivityService activityService;
+
+    @Mock
+    private ActivityActor activityActor;
 
     @InjectMocks
     private LearnerServiceImpl learnerService;

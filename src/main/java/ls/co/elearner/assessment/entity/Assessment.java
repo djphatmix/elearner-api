@@ -43,4 +43,14 @@ public class Assessment extends AuditableEntity {
 
     @Column(name = "due_date", nullable = false)
     private LocalDate dueDate;
+
+    @Column(name = "assigned_date", nullable = false)
+    private LocalDate assignedDate;
+
+    @Column(columnDefinition = "TEXT")
+    private String description;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private AssessmentCategory category;
 }

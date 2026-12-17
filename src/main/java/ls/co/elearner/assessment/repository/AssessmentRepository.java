@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 public interface AssessmentRepository extends JpaRepository<Assessment, Long> {
 
@@ -12,4 +13,8 @@ public interface AssessmentRepository extends JpaRepository<Assessment, Long> {
                                                                 LocalDate from, LocalDate to);
 
     List<Assessment> findByAccountIdAndGroupId(Long accountId, Long groupId);
+
+    List<Assessment> findByAccountIdAndGroupIdAndSubjectId(Long accountId, Long groupId, Long subjectId);
+
+    Optional<Assessment> findByIdAndAccountId(Long id, Long accountId);
 }

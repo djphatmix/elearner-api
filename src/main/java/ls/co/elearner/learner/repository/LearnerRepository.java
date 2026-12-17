@@ -34,6 +34,9 @@ public interface LearnerRepository extends JpaRepository<Learner, Long> {
     @EntityGraph(attributePaths = {"profile", "profile.account", "group", "group.grade"})
     List<Learner> findByProfileAccountId(Long accountId);
 
+    @EntityGraph(attributePaths = {"profile", "profile.account", "group", "group.grade"})
+    List<Learner> findByGroupIdOrderByProfileFirstNameAscProfileLastNameAsc(Long groupId);
+
     boolean existsByGroupId(Long groupId);
 
     long countByProfileAccountIdAndGroupGradeId(Long accountId, Long gradeId);

@@ -10,6 +10,7 @@ import ls.co.elearner.profile.dto.CreateProfileRequest;
 import ls.co.elearner.profile.dto.ProfilePageResponse;
 import ls.co.elearner.profile.dto.ProfileResponse;
 import ls.co.elearner.profile.dto.UpdateProfileRequest;
+import ls.co.elearner.profile.dto.UpdateProfileRoleRequest;
 import ls.co.elearner.profile.dto.UpdateProfileStatusRequest;
 import ls.co.elearner.profile.entity.Profile;
 import ls.co.elearner.profile.enums.Role;
@@ -85,26 +86,63 @@ public class ProfileController {
             @RequestParam Long accountId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
+        var caller = AuthContext.get();
+        if (caller.role() == Role.ADMIN && !accountId.equals(caller.accountId())) {
+            throw new ApiException("You can only view users of your own school", HttpStatus.FORBIDDEN);
+        }
         var pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
         return ProfileMapper.toPageResponse(profileService.getProfilesByAccount(accountId, pageable));
     }
 
+    @GetMapping("/by-email")
+    public ResponseEntity<ProfileResponse> getProfileByEmail(
+            @RequestParam Long accountId,
+            @RequestParam String emailAddress,
+            @RequestParam(defaultValue = "PARENT") Role role) {
+        var caller = AuthContext.get();
+        if (caller.role() == Role.ADMIN && !accountId.equals(caller.accountId())) {
+            throw new ApiException("You can only view users of your own school", HttpStatus.FORBIDDEN);
+        }
+        return profileService.findByEmailAddress(emailAddress.trim())
+                .filter(profile -> profile.getAccount().getId().equals(accountId) && profile.getRole() == role)
+                .map(ProfileMapper::toResponse)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
     @GetMapping("/{id}")
     public ProfileResponse getProfile(@PathVariable Long id) {
-        return ProfileMapper.toResponse(profileService.getProfile(id));
+        var profile = profileService.getProfile(id);
+        checkAdminCanManage(profile);
+        return ProfileMapper.toResponse(profile);
     }
 
     @PutMapping("/{id}/status")
     public ProfileResponse updateStatus(
             @PathVariable Long id,
             @Valid @RequestBody UpdateProfileStatusRequest request) {
+        checkAdminCanManage(profileService.getProfile(id));
         return ProfileMapper.toResponse(profileService.updateProfileStatus(id, request.status()));
+    }
+
+    @PutMapping("/{id}/role")
+    public ProfileResponse updateRole(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateProfileRoleRequest request) {
+        var target = profileService.getProfile(id);
+        checkAdminCanManage(target);
+        var caller = AuthContext.get();
+        if (caller.role() == Role.ADMIN && request.role() == Role.ADMIN && !caller.profileId().equals(id)) {
+            throw new ApiException("Admins can only assign the teacher, parent or learner roles", HttpStatus.FORBIDDEN);
+        }
+        return ProfileMapper.toResponse(profileService.updateProfileRole(id, request.role()));
     }
 
     @PutMapping("/{id}")
     public ProfileResponse updateProfile(
             @PathVariable Long id,
             @Valid @RequestBody UpdateProfileRequest request) {
+        checkAdminCanManage(profileService.getProfile(id));
         return ProfileMapper.toResponse(profileService.updateProfile(
                 id,
                 request.firstName(),
@@ -112,6 +150,19 @@ public class ProfileController {
                 request.contactNumber(),
                 request.emailAddress(),
                 request.dateOfBirth()));
+    }
+
+    private void checkAdminCanManage(Profile target) {
+        var caller = AuthContext.get();
+        if (caller.role() != Role.ADMIN) {
+            return;
+        }
+        if (!target.getAccount().getId().equals(caller.accountId())) {
+            throw new ApiException("You can only manage users of your own school", HttpStatus.FORBIDDEN);
+        }
+        if (target.getRole() == Role.SUPER_ADMIN) {
+            throw new ApiException("Admins cannot manage super admins", HttpStatus.FORBIDDEN);
+        }
     }
 
     @DeleteMapping("/{id}")

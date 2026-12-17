@@ -124,6 +124,31 @@ public class SubjectServiceImpl implements SubjectService {
         return new SubjectTopicsResponse(SubjectMapper.toSubjectResponse(subject), topics);
     }
 
+    @Override
+    @Transactional
+    public SubjectTopicUsage addGradeTopic(Long accountId, Long subjectId, Long gradeId, String name) {
+        Subject subject = findSubject(accountId, subjectId);
+        Grade grade = gradeRepository.findById(gradeId)
+                .filter(found -> found.getAccount().getId().equals(accountId))
+                .orElseThrow(() -> new ApiException("Grade with id " + gradeId + " not found", HttpStatus.NOT_FOUND));
+        String cleaned = cleanTopic(name);
+        String key = cleaned.toLowerCase(Locale.ROOT);
+        boolean duplicate = subject.getTopics().stream()
+                .filter(topic -> topic.getGrade() == null || grade.getId().equals(topic.getGrade().getId()))
+                .anyMatch(topic -> topic.getName().toLowerCase(Locale.ROOT).equals(key));
+        if (duplicate) {
+            throw new ApiException("Topic " + cleaned + " already exists for this subject and grade", HttpStatus.CONFLICT);
+        }
+        if (subject.getTopics().size() >= MAX_TOPICS) {
+            throw new ApiException("A subject can have at most " + MAX_TOPICS + " topics", HttpStatus.BAD_REQUEST);
+        }
+        SubjectTopic topic = SubjectMapper.toTopic(subject, cleaned);
+        topic.setGrade(grade);
+        subject.getTopics().add(topic);
+        subjectRepository.save(subject);
+        return new SubjectTopicUsage(cleaned, 0, grade.getId(), grade.getName());
+    }
+
     private void apply(Subject subject, String code, String name, String description,
                        List<Long> gradeIds, List<String> topics, SubjectWeightingRequest weighting) {
         subject.setCode(code);
@@ -165,7 +190,8 @@ public class SubjectServiceImpl implements SubjectService {
         if (updated.size() > MAX_TOPICS) {
             throw new ApiException("A subject can have at most " + MAX_TOPICS + " topics", HttpStatus.BAD_REQUEST);
         }
-        subject.getTopics().clear();
+        // Topics teachers added for a grade are not part of the admin's list, so they are kept.
+        subject.getTopics().removeIf(topic -> topic.getGrade() == null);
         subject.getTopics().addAll(updated);
     }
 

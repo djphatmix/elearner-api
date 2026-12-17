@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface TimetableEntryRepository extends JpaRepository<TimetableEntry, Long> {
 
@@ -16,6 +17,17 @@ public interface TimetableEntryRepository extends JpaRepository<TimetableEntry, 
 
     @EntityGraph(attributePaths = {"group", "group.grade", "subject", "period"})
     List<TimetableEntry> findByTeacherProfileIdOrderByPeriodStartTimeAsc(Long profileId);
+
+    @EntityGraph(attributePaths = {"group", "group.grade", "subject", "period"})
+    Optional<TimetableEntry> findFirstByTeacherProfileIdAndGroupIdAndPeriodIdAndDayOfWeek(Long profileId, Long groupId, Long periodId, String dayOfWeek);
+
+    @EntityGraph(attributePaths = {"group", "group.grade", "subject", "period"})
+    List<TimetableEntry> findByTeacherProfileIdAndDayOfWeekOrderByPeriodStartTimeAsc(Long profileId, String dayOfWeek);
+
+    @EntityGraph(attributePaths = {"group", "group.grade", "subject", "period"})
+    List<TimetableEntry> findByGroupIdAndDayOfWeekOrderByPeriodStartTimeAsc(Long groupId, String dayOfWeek);
+
+    boolean existsByTeacherProfileIdAndGroupIdAndSubjectId(Long profileId, Long groupId, Long subjectId);
 
     long countByGroupGradeAccountId(Long accountId);
 
