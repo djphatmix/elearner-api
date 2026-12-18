@@ -6,6 +6,7 @@ import ls.co.elearner.assessment.dto.LearnerOverviewRow;
 import ls.co.elearner.assessment.dto.MarkSheetResponse;
 import ls.co.elearner.assessment.dto.PerformanceResponse;
 import ls.co.elearner.assessment.dto.SaveMarksRequest;
+import ls.co.elearner.assessment.dto.TeacherLearnerRow;
 import ls.co.elearner.assessment.entity.Assessment;
 import ls.co.elearner.assessment.entity.AssessmentCategory;
 import ls.co.elearner.assessment.entity.AssessmentKind;
@@ -72,10 +73,11 @@ public class AssessmentServiceImpl implements AssessmentService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<AssessmentResponse> listAssessments(Long profileId, Long groupId, AuthenticatedUser caller) {
+    public List<AssessmentResponse> listAssessments(Long profileId, Long groupId, Long subjectId, AuthenticatedUser caller) {
         Teacher teacher = requireAccessibleTeacher(profileId, caller);
         Long accountId = teacher.getProfile().getAccount().getId();
         List<Assessment> assessments = assessmentRepository.findByAccountIdAndGroupId(accountId, groupId).stream()
+                .filter(a -> subjectId == null || a.getSubject().getId().equals(subjectId))
                 .filter(a -> timetableEntryRepository
                         .existsByTeacherProfileIdAndGroupIdAndSubjectId(profileId, groupId, a.getSubject().getId()))
                 .toList();
@@ -350,6 +352,72 @@ public class AssessmentServiceImpl implements AssessmentService {
             result.addAll(overviewForGrade(gradeId, accountId, fullView, teachingSubjectsByGroup));
         }
         return result;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<TeacherLearnerRow> getTeacherLearners(Long profileId, AuthenticatedUser caller) {
+        Teacher teacher = requireAccessibleTeacher(profileId, caller);
+        Long accountId = teacher.getProfile().getAccount().getId();
+
+        Set<Long> groupIds = new LinkedHashSet<>();
+        Set<Long> gradeIds = new LinkedHashSet<>();
+        for (TimetableEntry entry : timetableEntryRepository.findByTeacherProfileIdOrderByPeriodStartTimeAsc(profileId)) {
+            groupIds.add(entry.getGroup().getId());
+            gradeIds.add(entry.getGroup().getGrade().getId());
+        }
+
+        List<TeacherLearnerRow> rows = new ArrayList<>();
+        for (Long gradeId : gradeIds) {
+            Map<Long, BigDecimal> overallByLearner = gradeOveralls(gradeId, accountId);
+            Map<Long, Integer> positions = competitionPositions(overallByLearner);
+            for (Group group : groupRepository.findByGradeIdOrderByNameAsc(gradeId)) {
+                if (!groupIds.contains(group.getId())) {
+                    continue;
+                }
+                for (Learner learner : learnerRepository.findByGroupIdOrderByProfileFirstNameAscProfileLastNameAsc(group.getId())) {
+                    rows.add(new TeacherLearnerRow(learner.getId(), group.getId(), gradeId, group.getName(),
+                            group.getGrade().getName(), learner.getProfile().getFirstName(),
+                            learner.getProfile().getLastName(),
+                            overallByLearner.get(learner.getId()), positions.get(learner.getId()),
+                            positions.size()));
+                }
+            }
+        }
+        return rows;
+    }
+
+    /**
+     * Each learner's overall average across the subjects taught in their grade (a plain mean of their
+     * per-subject averages, rounded to one decimal). Learners with no marks have no entry.
+     */
+    private Map<Long, BigDecimal> gradeOveralls(Long gradeId, Long accountId) {
+        Map<Long, List<BigDecimal>> perSubject = new LinkedHashMap<>();
+        for (Group group : groupRepository.findByGradeIdOrderByNameAsc(gradeId)) {
+            Map<Long, Subject> subjectsById = new LinkedHashMap<>();
+            for (TimetableEntry entry : timetableEntryRepository.findByGroupIdOrderByPeriodStartTimeAsc(group.getId())) {
+                subjectsById.putIfAbsent(entry.getSubject().getId(), entry.getSubject());
+            }
+            for (Subject subject : subjectsById.values()) {
+                for (PerformanceResponse.PerformanceRowDto row : buildPerformance(accountId, group.getId(), subject).learners()) {
+                    if (row.average() != null) {
+                        perSubject.computeIfAbsent(row.learnerId(), k -> new ArrayList<>()).add(row.average());
+                    }
+                }
+            }
+        }
+        Map<Long, BigDecimal> overall = new LinkedHashMap<>();
+        perSubject.forEach((learnerId, averages) -> overall.put(learnerId, round1(meanOfValues(averages))));
+        return overall;
+    }
+
+    /** Competition ranking across the grade: 1 + the number of distinct overall averages strictly higher. */
+    private Map<Long, Integer> competitionPositions(Map<Long, BigDecimal> overallByLearner) {
+        List<BigDecimal> distinctDesc = overallByLearner.values().stream().distinct()
+                .sorted(Comparator.reverseOrder()).toList();
+        Map<Long, Integer> positions = new LinkedHashMap<>();
+        overallByLearner.forEach((learnerId, overall) -> positions.put(learnerId, distinctDesc.indexOf(overall) + 1));
+        return positions;
     }
 
     private List<LearnerOverviewRow> overviewForGrade(Long gradeId, Long accountId, boolean fullView,

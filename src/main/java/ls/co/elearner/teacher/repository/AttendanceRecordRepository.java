@@ -21,4 +21,7 @@ public interface AttendanceRecordRepository extends JpaRepository<AttendanceReco
 
     @EntityGraph(attributePaths = {"learner"})
     List<AttendanceRecord> findByTimetableEntryIdAndLessonDateAndLearnerIdIn(Long timetableEntryId, LocalDate lessonDate, List<Long> learnerIds);
+
+    @EntityGraph(attributePaths = {"timetableEntry", "timetableEntry.subject"})
+    List<AttendanceRecord> findByLearnerIdAndLessonDateBetween(Long learnerId, LocalDate from, LocalDate to);
 }

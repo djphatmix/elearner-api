@@ -12,11 +12,9 @@ import ls.co.elearner.learner.entity.Learner;
 import ls.co.elearner.learner.repository.LearnerRepository;
 import ls.co.elearner.profile.enums.Role;
 import ls.co.elearner.subject.entity.Subject;
-import ls.co.elearner.teacher.entity.Teacher;
-import ls.co.elearner.teacher.entity.TeacherClassAssignment;
-import ls.co.elearner.teacher.repository.TeacherRepository;
 import ls.co.elearner.term.entity.Term;
 import ls.co.elearner.term.repository.TermRepository;
+import ls.co.elearner.timetable.repository.TimetableEntryRepository;
 import ls.co.elearner.exception.ApiException;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
@@ -42,9 +40,10 @@ import java.util.stream.Collectors;
 public class LearnerProgressServiceImpl implements LearnerProgressService {
 
     private static final int PROGRESS_MONTHS = 3;
-    private static final Set<AssessmentKind> KINDS = Set.of(AssessmentKind.ASSIGNMENT, AssessmentKind.TEST, AssessmentKind.EXAM);
-    private static final Set<AssessmentKind> TRACKED_KINDS = Set.of(AssessmentKind.ASSIGNMENT, AssessmentKind.TEST,
-            AssessmentKind.EXAM, AssessmentKind.MOCK_EXAM, AssessmentKind.PRACTICE_TEST);
+    // Bucket model mirrors AssessmentServiceImpl's BUCKET_OF/KINDS so the progress trend counts the same
+    // assessment kinds that feed the weighted grade/report-card calculation (ASSIGNMENT, TEST, EXAM, QUIZ).
+    private static final Set<AssessmentKind> KINDS = Set.of(AssessmentKind.ASSIGNMENT, AssessmentKind.TEST,
+            AssessmentKind.EXAM, AssessmentKind.QUIZ);
     private static final BigDecimal QUARTER = new BigDecimal("25");
     private static final BigDecimal HUNDRED = new BigDecimal("100");
 
@@ -52,18 +51,18 @@ public class LearnerProgressServiceImpl implements LearnerProgressService {
     private final AssessmentRepository assessmentRepository;
     private final AssessmentMarkRepository assessmentMarkRepository;
     private final TermRepository termRepository;
-    private final TeacherRepository teacherRepository;
+    private final TimetableEntryRepository timetableEntryRepository;
 
     public LearnerProgressServiceImpl(LearnerRepository learnerRepository,
                                       AssessmentRepository assessmentRepository,
                                       AssessmentMarkRepository assessmentMarkRepository,
                                       TermRepository termRepository,
-                                      TeacherRepository teacherRepository) {
+                                      TimetableEntryRepository timetableEntryRepository) {
         this.learnerRepository = learnerRepository;
         this.assessmentRepository = assessmentRepository;
         this.assessmentMarkRepository = assessmentMarkRepository;
         this.termRepository = termRepository;
-        this.teacherRepository = teacherRepository;
+        this.timetableEntryRepository = timetableEntryRepository;
     }
 
     @Override
@@ -73,6 +72,9 @@ public class LearnerProgressServiceImpl implements LearnerProgressService {
                 .orElseThrow(() -> new ApiException("Learner not found", HttpStatus.NOT_FOUND));
         LocalDate today = LocalDate.now();
         LocalDate from = YearMonth.from(today).minusMonths(PROGRESS_MONTHS - 1).atDay(1);
+        // Assessments are fetched through the end of the current month (not clipped to "today") so that
+        // work already marked ahead of its due date is still counted in the trend.
+        LocalDate queryTo = YearMonth.from(today).atEndOfMonth();
         if (learner.getGroup() == null) {
             return new LearnerProgressResponse(from, today, List.of(), subjectId, null, List.of());
         }
@@ -80,16 +82,20 @@ public class LearnerProgressServiceImpl implements LearnerProgressService {
         assertTeacherTeachesGroup(caller, groupId);
 
         List<Assessment> classAssessments = assessmentRepository
-                .findByAccountIdAndGroupIdAndDueDateBetween(accountId, groupId, from, today).stream()
-                .filter(a -> TRACKED_KINDS.contains(a.getKind()))
-                .toList();
-        List<LearnerProgressResponse.SubjectOption> subjectOptions = classAssessments.stream()
-                .map(Assessment::getSubject)
+                .findByAccountIdAndGroupIdAndDueDateBetween(accountId, groupId, from, queryTo);
+        // Offer every subject taught to the class (not just ones with assessments in the window) so
+        // subjects with only attendance records, like English for Tsepo, remain selectable.
+        List<Subject> taughtSubjects = timetableEntryRepository
+                .findByGroupIdOrderByPeriodStartTimeAsc(groupId).stream()
+                .map(te -> te.getSubject())
+                .filter(Objects::nonNull)
                 .distinct()
                 .sorted(Comparator.comparing(Subject::getName))
+                .toList();
+        List<LearnerProgressResponse.SubjectOption> subjectOptions = taughtSubjects.stream()
                 .map(s -> new LearnerProgressResponse.SubjectOption(s.getId(), s.getName()))
                 .toList();
-        Subject subject = resolveSubject(classAssessments, subjectId);
+        Subject subject = resolveSubject(taughtSubjects, classAssessments, subjectId);
         if (subject == null) {
             return new LearnerProgressResponse(from, today, subjectOptions, subjectId, null, List.of());
         }
@@ -106,9 +112,8 @@ public class LearnerProgressServiceImpl implements LearnerProgressService {
             LocalDate monthStart = ym.atDay(1);
             LocalDate monthEnd = ym.atEndOfMonth();
             LocalDate windowStart = monthStart.isBefore(start) ? start : monthStart;
-            LocalDate windowEnd = monthEnd.isAfter(today) ? today : monthEnd;
             points.add(buildPoint(learnerId, groupId, subjectAssessments, marksByAssessment,
-                    windowStart, windowEnd, monthStart, monthEnd));
+                    windowStart, monthEnd, monthStart, monthEnd));
         }
         return new LearnerProgressResponse(from, today, subjectOptions, subject.getId(), subject.getName(), points);
     }
@@ -178,6 +183,7 @@ public class LearnerProgressServiceImpl implements LearnerProgressService {
 
     private static AssessmentKind bucketOf(AssessmentKind kind) {
         return switch (kind) {
+            case CLASSWORK, HOMEWORK, GROUP_WORK -> AssessmentKind.ASSIGNMENT;
             case MOCK_EXAM, PRACTICE_TEST -> AssessmentKind.TEST;
             default -> kind;
         };
@@ -200,16 +206,21 @@ public class LearnerProgressServiceImpl implements LearnerProgressService {
         return value == null ? null : value.setScale(1, RoundingMode.HALF_UP);
     }
 
-    private static Subject resolveSubject(List<Assessment> assessments, Long subjectId) {
-        List<Subject> subjects = assessments.stream()
+    private static Subject resolveSubject(List<Subject> taughtSubjects, List<Assessment> assessments, Long subjectId) {
+        if (subjectId != null) {
+            return taughtSubjects.stream().filter(s -> s.getId().equals(subjectId)).findFirst().orElse(null);
+        }
+        // Default to the first subject (alphabetically) that has assessments, so the trend chart still
+        // shows data out of the box; fall back to the first taught subject if none has assessments.
+        List<Subject> assessedSubjects = assessments.stream()
                 .map(Assessment::getSubject)
                 .distinct()
                 .sorted(Comparator.comparing(Subject::getName))
                 .collect(Collectors.toList());
-        if (subjectId == null) {
-            return subjects.isEmpty() ? null : subjects.get(0);
+        if (!assessedSubjects.isEmpty()) {
+            return assessedSubjects.get(0);
         }
-        return subjects.stream().filter(s -> s.getId().equals(subjectId)).findFirst().orElse(null);
+        return taughtSubjects.isEmpty() ? null : taughtSubjects.get(0);
     }
 
     private java.util.Optional<Term> termFor(Long accountId, LocalDate today) {
@@ -222,12 +233,9 @@ public class LearnerProgressServiceImpl implements LearnerProgressService {
         if (caller == null || caller.role() != Role.TEACHER) {
             return;
         }
-        Teacher teacher = teacherRepository.findByProfileId(caller.profileId())
-                .orElseThrow(() -> new ApiException("Teacher profile not found", HttpStatus.FORBIDDEN));
-        boolean teachesClass = teacher.getClassAssignments().stream()
-                .map(TeacherClassAssignment::getGroup)
-                .filter(Objects::nonNull)
-                .anyMatch(group -> Objects.equals(group.getId(), groupId));
+        // A teacher's classes come from their timetable lessons, not the (unmaintained) teacher_class_assignment
+        // table: see TeacherServiceImpl.getOwnClassAssignments for the same derivation.
+        boolean teachesClass = timetableEntryRepository.existsByTeacherProfileIdAndGroupId(caller.profileId(), groupId);
         if (!teachesClass) {
             throw new ApiException("You can only view progress for classes you teach", HttpStatus.FORBIDDEN);
         }

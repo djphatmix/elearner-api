@@ -7,6 +7,7 @@ import ls.co.elearner.assessment.dto.LearnerOverviewRow;
 import ls.co.elearner.assessment.dto.MarkSheetResponse;
 import ls.co.elearner.assessment.dto.PerformanceResponse;
 import ls.co.elearner.assessment.dto.SaveMarksRequest;
+import ls.co.elearner.assessment.dto.TeacherLearnerRow;
 import ls.co.elearner.assessment.service.AssessmentService;
 import ls.co.elearner.auth.security.AuthContext;
 import ls.co.elearner.auth.security.AuthenticatedUser;
@@ -26,9 +27,10 @@ public class AssessmentController {
     }
 
     @GetMapping("/groups/{groupId}")
-    public List<AssessmentResponse> listAssessments(@PathVariable Long profileId, @PathVariable Long groupId) {
+    public List<AssessmentResponse> listAssessments(@PathVariable Long profileId, @PathVariable Long groupId,
+                                                     @RequestParam(required = false) Long subjectId) {
         AuthenticatedUser caller = AuthContext.get();
-        return assessmentService.listAssessments(profileId, groupId, caller);
+        return assessmentService.listAssessments(profileId, groupId, subjectId, caller);
     }
 
     @PostMapping("/groups/{groupId}")
@@ -77,5 +79,11 @@ public class AssessmentController {
     public List<LearnerOverviewRow> getOverview(@PathVariable Long profileId) {
         AuthenticatedUser caller = AuthContext.get();
         return assessmentService.getOverview(profileId, caller);
+    }
+
+    @GetMapping("/learners")
+    public List<TeacherLearnerRow> getTeacherLearners(@PathVariable Long profileId) {
+        AuthenticatedUser caller = AuthContext.get();
+        return assessmentService.getTeacherLearners(profileId, caller);
     }
 }

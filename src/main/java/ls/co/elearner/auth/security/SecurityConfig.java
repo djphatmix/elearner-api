@@ -45,6 +45,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, "/api/profiles/*", "/api/profiles/*/status", "/api/profiles/*/role")
                                 .hasAnyRole("SUPER_ADMIN", "ADMIN")
                         .requestMatchers("/api/accounts/**", "/api/profiles/**").hasRole("SUPER_ADMIN")
+                        // Learners take their own published quizzes.
+                        .requestMatchers("/api/learners/me/quizzes/**", "/api/learners/me/quiz-attempts/**").authenticated()
                         // Teachers record attendance for their own lessons (ownership checked in the service).
                         .requestMatchers("/api/teachers/*/attendance/**").hasAnyRole("ADMIN", "TEACHER")
                         // Teachers manage assessments for classes and subjects they teach (checked in the service).
@@ -53,11 +55,24 @@ public class SecurityConfig {
                         .requestMatchers("/api/teachers/*/notes/**").hasAnyRole("ADMIN", "TEACHER")
                         // Teachers post and read announcements for classes they teach (checked in the service).
                         .requestMatchers("/api/teachers/*/announcements/**").hasAnyRole("ADMIN", "TEACHER")
+                        // Quiz Setup: teachers manage quizzes for grades/subjects they teach (checked in the service).
+                        .requestMatchers("/api/teachers/*/quiz-scopes", "/api/teachers/*/quiz-topics", "/api/teachers/*/quizzes/**")
+                                .hasAnyRole("ADMIN", "TEACHER")
                         // Teachers can look up school data (learners, teachers, grades, events, periods, terms,
                         // and the learner sub-resources nested under /api/learners/**) but only admins can change it.
                         .requestMatchers(HttpMethod.GET,
                                 "/api/learners/**", "/api/teachers/**", "/api/grades/**",
                                 "/api/events/**", "/api/periods/**", "/api/terms/**")
+                                .hasAnyRole("ADMIN", "TEACHER")
+                        // Teachers write academic feedback; the service limits them to learners in their own classes.
+                        .requestMatchers(HttpMethod.POST, "/api/learners/*/feedback")
+                                .hasAnyRole("ADMIN", "TEACHER")
+                        // Teachers save AI-assisted academic reports; the service limits them to their own classes.
+                        .requestMatchers(HttpMethod.POST, "/api/learners/*/reports")
+                                .hasAnyRole("ADMIN", "TEACHER")
+                        .requestMatchers(HttpMethod.PUT, "/api/feedback/**")
+                                .hasAnyRole("ADMIN", "TEACHER")
+                        .requestMatchers(HttpMethod.DELETE, "/api/feedback/**")
                                 .hasAnyRole("ADMIN", "TEACHER")
                         .requestMatchers(
                                 "/api/learners/**", "/api/teachers/**", "/api/grades/**",
@@ -66,8 +81,8 @@ public class SecurityConfig {
                         // Only admins (for their own school, checked in the controller) can change subject weighting.
                         .requestMatchers(HttpMethod.PUT, "/api/subjects/*/weighting")
                                 .hasAnyRole("SUPER_ADMIN", "ADMIN")
-                        // Notes and quiz generation are teacher workflows, also usable by admins.
-                        .requestMatchers("/api/notes/**", "/api/quizzes/**").hasAnyRole("ADMIN", "TEACHER")
+                        // Notes are a teacher workflow, also usable by admins.
+                        .requestMatchers("/api/notes/**").hasAnyRole("ADMIN", "TEACHER")
                         // Parents read their own children; only admins link or unlink them.
                         .requestMatchers(HttpMethod.GET, "/api/parents/me/children").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/parents/*/children").hasAnyRole("ADMIN", "PARENT")

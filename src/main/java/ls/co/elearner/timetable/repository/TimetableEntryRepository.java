@@ -29,6 +29,8 @@ public interface TimetableEntryRepository extends JpaRepository<TimetableEntry, 
 
     boolean existsByTeacherProfileIdAndGroupIdAndSubjectId(Long profileId, Long groupId, Long subjectId);
 
+    boolean existsByTeacherProfileIdAndGroupId(Long profileId, Long groupId);
+
     long countByGroupGradeAccountId(Long accountId);
 
     boolean existsByTeacherIdAndDayOfWeekAndPeriodIdAndGroupIdNot(Long teacherId, String dayOfWeek, Long periodId, Long groupId);

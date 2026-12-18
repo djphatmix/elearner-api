@@ -31,7 +31,7 @@ public class ClassNoteService {
     private static final int MAX_TITLE = 120;
     private static final int MAX_TOPIC = 80;
     private static final int MAX_BODY = 5000;
-    private static final int MAX_ATTACHMENT_DATA = 700_000;
+    private static final int MAX_ATTACHMENT_DATA = 7_000_000;
     private static final Duration INDEX_STUCK_AFTER = Duration.ofMinutes(11);
     private static final String INDEX_STUCK_MESSAGE = "Indexing did not finish. Try again.";
     private static final Set<String> INDEX_STATUSES = Set.of("PENDING", "DONE", "FAILED");
