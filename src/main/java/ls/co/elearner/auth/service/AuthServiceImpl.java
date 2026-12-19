@@ -2,6 +2,7 @@ package ls.co.elearner.auth.service;
 
 import ls.co.elearner.auth.dto.LoginRequest;
 import ls.co.elearner.auth.dto.LoginResponse;
+import ls.co.elearner.auth.dto.LoginResult;
 import ls.co.elearner.auth.security.AuthenticatedUser;
 import ls.co.elearner.auth.security.JwtTokenService;
 import ls.co.elearner.profile.entity.Profile;
@@ -29,7 +30,7 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional(readOnly = true)
-    public LoginResponse login(LoginRequest request) {
+    public LoginResult login(LoginRequest request) {
         Profile profile = profileService.findByEmailAddress(request.emailAddress())
                 .orElseThrow(() -> new BadCredentialsException("Invalid email address or password"));
         if (profile.getPassword() == null
@@ -43,7 +44,7 @@ public class AuthServiceImpl implements AuthService {
         AuthenticatedUser user = new AuthenticatedUser(
                 profile.getId(), accountId, profile.getEmailAddress(), profile.getRole());
         String token = jwtTokenService.issue(user);
-        return new LoginResponse(token, profile.getId(), accountId,
-                profile.getFirstName(), profile.getLastName(), profile.getEmailAddress(), profile.getRole());
+        return new LoginResult(token, new LoginResponse(profile.getId(), accountId,
+                profile.getFirstName(), profile.getLastName(), profile.getEmailAddress(), profile.getRole()));
     }
 }

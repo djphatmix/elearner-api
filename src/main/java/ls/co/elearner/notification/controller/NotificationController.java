@@ -29,7 +29,7 @@ public class NotificationController {
         return notificationService.list(AuthContext.get(), kind, page, size);
     }
 
-    @GetMapping("/unread-count")
+    @GetMapping("/unread")
     public Map<String, Long> unreadCount() {
         return Map.of("count", notificationService.unreadCount(AuthContext.get()));
     }

@@ -2,6 +2,7 @@ package ls.co.elearner.auth.security;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
@@ -29,12 +30,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        String header = request.getHeader("Authorization");
-        if (header == null || !header.startsWith(BEARER)) {
+        String token = resolveToken(request);
+        if (token == null) {
             chain.doFilter(request, response);
             return;
         }
-        Optional<AuthenticatedUser> user = jwtTokenService.parse(header.substring(BEARER.length()).trim());
+        Optional<AuthenticatedUser> user = jwtTokenService.parse(token);
         if (user.isEmpty()) {
             response.sendError(HttpStatus.UNAUTHORIZED.value(), "Invalid or expired token");
             return;
@@ -51,5 +52,21 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             AuthContext.clear();
             SecurityContextHolder.clearContext();
         }
+    }
+
+    private String resolveToken(HttpServletRequest request) {
+        Cookie[] cookies = request.getCookies();
+        if (cookies != null) {
+            for (Cookie cookie : cookies) {
+                if (AuthCookies.NAME.equals(cookie.getName()) && !cookie.getValue().isBlank()) {
+                    return cookie.getValue();
+                }
+            }
+        }
+        String header = request.getHeader("Authorization");
+        if (header != null && header.startsWith(BEARER)) {
+            return header.substring(BEARER.length()).trim();
+        }
+        return null;
     }
 }

@@ -1,9 +1,9 @@
 package ls.co.elearner.auth.service;
 
 import ls.co.elearner.auth.dto.LoginRequest;
-import ls.co.elearner.auth.dto.LoginResponse;
+import ls.co.elearner.auth.dto.LoginResult;
 
 public interface AuthService {
 
-    LoginResponse login(LoginRequest request);
+    LoginResult login(LoginRequest request);
 }
