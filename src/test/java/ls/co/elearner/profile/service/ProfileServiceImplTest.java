@@ -2,6 +2,8 @@ package ls.co.elearner.profile.service;
 
 import ls.co.elearner.account.dto.FirstAdministratorRequest;
 import ls.co.elearner.account.entity.Account;
+import ls.co.elearner.account.enums.AccountStatus;
+import ls.co.elearner.config.SmsService;
 import ls.co.elearner.exception.ApiException;
 import ls.co.elearner.profile.entity.Profile;
 import ls.co.elearner.profile.enums.Role;
@@ -31,7 +33,8 @@ class ProfileServiceImplTest {
     @BeforeEach
     void setUp() {
         profileRepository = mock(ProfileRepository.class);
-        profileService = new ProfileServiceImpl(profileRepository, new BCryptPasswordEncoder());
+        when(profileRepository.save(any(Profile.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        profileService = new ProfileServiceImpl(profileRepository, new BCryptPasswordEncoder(), mock(SmsService.class));
     }
 
     @Test
@@ -43,12 +46,14 @@ class ProfileServiceImplTest {
         profileService.createProfile(account, request, Role.ADMIN, createdAt);
 
         ArgumentCaptor<Profile> savedProfile = ArgumentCaptor.forClass(Profile.class);
-        verify(profileRepository).save(savedProfile.capture());
+        verify(profileRepository, atLeastOnce()).save(savedProfile.capture());
         assertEquals("jane@school.test", savedProfile.getValue().getEmailAddress());
         assertEquals("Jane", savedProfile.getValue().getFirstName());
         assertSame(account, savedProfile.getValue().getAccount());
         assertEquals(Role.ADMIN, savedProfile.getValue().getRole());
-        assertNull(savedProfile.getValue().getPassword());
+        assertNotNull(savedProfile.getValue().getPassword());
+        assertEquals(AccountStatus.PENDING, savedProfile.getValue().getStatus());
+        assertTrue(savedProfile.getValue().isMustChangePassword());
     }
 
     @Test
@@ -60,7 +65,7 @@ class ProfileServiceImplTest {
         profileService.createProfile(account, request, Role.ADMIN, Instant.now(), dob);
 
         ArgumentCaptor<Profile> savedProfile = ArgumentCaptor.forClass(Profile.class);
-        verify(profileRepository).save(savedProfile.capture());
+        verify(profileRepository, atLeastOnce()).save(savedProfile.capture());
         assertEquals(dob, savedProfile.getValue().getDateOfBirth());
     }
 

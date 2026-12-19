@@ -2,9 +2,11 @@ package ls.co.elearner.auth.web;
 
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import ls.co.elearner.auth.dto.ChangePasswordRequest;
 import ls.co.elearner.auth.dto.LoginRequest;
 import ls.co.elearner.auth.dto.LoginResponse;
 import ls.co.elearner.auth.dto.LoginResult;
+import ls.co.elearner.auth.security.AuthContext;
 import ls.co.elearner.auth.security.AuthCookies;
 import ls.co.elearner.auth.service.AuthService;
 import org.springframework.beans.factory.annotation.Value;
@@ -33,6 +35,14 @@ public class AuthController {
     @PostMapping("/login")
     public LoginResponse login(@Valid @RequestBody LoginRequest request, HttpServletResponse response) {
         LoginResult result = authService.login(request);
+        response.addHeader(HttpHeaders.SET_COOKIE, AuthCookies.issue(result.token(), tokenTtl).toString());
+        return result.response();
+    }
+
+    @PostMapping("/change-password")
+    public LoginResponse changePassword(@Valid @RequestBody ChangePasswordRequest request,
+                                        HttpServletResponse response) {
+        LoginResult result = authService.changePassword(AuthContext.get(), request);
         response.addHeader(HttpHeaders.SET_COOKIE, AuthCookies.issue(result.token(), tokenTtl).toString());
         return result.response();
     }

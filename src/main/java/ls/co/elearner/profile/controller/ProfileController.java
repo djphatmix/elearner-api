@@ -125,6 +125,13 @@ public class ProfileController {
         return ProfileMapper.toResponse(profileService.updateProfileStatus(id, request.status()));
     }
 
+    @PostMapping("/{id}/temporary-password")
+    public ResponseEntity<Void> resendTemporaryPassword(@PathVariable Long id) {
+        checkAdminCanManage(profileService.getProfile(id));
+        profileService.resendTemporaryPassword(id);
+        return ResponseEntity.noContent().build();
+    }
+
     @PutMapping("/{id}/role")
     public ProfileResponse updateRole(
             @PathVariable Long id,

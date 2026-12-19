@@ -40,5 +40,7 @@ public interface ProfileService {
 
     Profile createProfile(Account account, FirstAdministratorRequest firstAdministratorRequest, Role role, Instant createdAt, LocalDate dateOfBirth);
 
-    String generateTemporaryPassword(Profile profile);
+    void issueTemporaryPassword(Profile profile);
+
+    void resendTemporaryPassword(Long profileId);
 }

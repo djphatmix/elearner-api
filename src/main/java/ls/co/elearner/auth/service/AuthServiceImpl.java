@@ -1,5 +1,6 @@
 package ls.co.elearner.auth.service;
 
+import ls.co.elearner.auth.dto.ChangePasswordRequest;
 import ls.co.elearner.auth.dto.LoginRequest;
 import ls.co.elearner.auth.dto.LoginResponse;
 import ls.co.elearner.auth.dto.LoginResult;
@@ -8,6 +9,9 @@ import ls.co.elearner.auth.security.JwtTokenService;
 import ls.co.elearner.profile.entity.Profile;
 import ls.co.elearner.profile.service.ProfileService;
 import ls.co.elearner.account.enums.AccountStatus;
+import java.time.Instant;
+import ls.co.elearner.exception.ApiException;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -37,14 +41,46 @@ public class AuthServiceImpl implements AuthService {
                 || !passwordEncoder.matches(request.password(), profile.getPassword())) {
             throw new BadCredentialsException("Invalid email address or password");
         }
-        if (profile.getStatus() != AccountStatus.ACTIVE) {
+        boolean firstLogin = false;
+        if (profile.getStatus() == AccountStatus.PENDING) {
+            boolean tempValid = profile.isMustChangePassword()
+                    && profile.getPasswordExpiresAt() != null
+                    && profile.getPasswordExpiresAt().isAfter(Instant.now());
+            if (!tempValid) {
+                throw new BadCredentialsException("Invalid email address or password");
+            }
+            firstLogin = true;
+        } else if (profile.getStatus() != AccountStatus.ACTIVE) {
             throw new BadCredentialsException("Profile is suspended");
         }
+        return issueSession(profile, firstLogin);
+    }
+
+    @Override
+    @Transactional
+    public LoginResult changePassword(AuthenticatedUser caller, ChangePasswordRequest request) {
+        if (!request.newPassword().equals(request.confirmPassword())) {
+            throw new ApiException("Passwords do not match", HttpStatus.BAD_REQUEST);
+        }
+        Profile profile = profileService.getProfile(caller.profileId());
+        if (profile.getStatus() == AccountStatus.PENDING && !profile.isMustChangePassword()) {
+            throw new ApiException("Password change not required", HttpStatus.BAD_REQUEST);
+        }
+        profile.setPassword(passwordEncoder.encode(request.newPassword()));
+        profile.setMustChangePassword(false);
+        profile.setPasswordExpiresAt(null);
+        profile.setStatus(AccountStatus.ACTIVE);
+        profileService.saveProfile(profile);
+        return issueSession(profile, false);
+    }
+
+    private LoginResult issueSession(Profile profile, boolean mustChangePassword) {
         Long accountId = profile.getAccount() == null ? null : profile.getAccount().getId();
         AuthenticatedUser user = new AuthenticatedUser(
                 profile.getId(), accountId, profile.getEmailAddress(), profile.getRole());
-        String token = jwtTokenService.issue(user);
+        String token = jwtTokenService.issue(user, mustChangePassword);
         return new LoginResult(token, new LoginResponse(profile.getId(), accountId,
-                profile.getFirstName(), profile.getLastName(), profile.getEmailAddress(), profile.getRole()));
+                profile.getFirstName(), profile.getLastName(), profile.getEmailAddress(), profile.getRole(),
+                mustChangePassword));
     }
 }

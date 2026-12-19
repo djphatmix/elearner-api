@@ -46,6 +46,7 @@ public class SecurityConfig {
                                 .hasAnyRole("SUPER_ADMIN", "ADMIN")
                         // School admins may update their own school account (ownership checked in the controller).
                         .requestMatchers(HttpMethod.PUT, "/api/accounts/*").hasAnyRole("SUPER_ADMIN", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/profiles/*/temporary-password").hasAnyRole("SUPER_ADMIN", "ADMIN")
                         .requestMatchers("/api/accounts/**", "/api/profiles/**").hasRole("SUPER_ADMIN")
                         // Learners take their own published quizzes.
                         .requestMatchers("/api/learners/me/quizzes/**", "/api/learners/me/quiz-attempts/**").authenticated()

@@ -8,6 +8,7 @@ public record LoginResponse(
         String firstName,
         String lastName,
         String emailAddress,
-        Role role
+        Role role,
+        boolean mustChangePassword
 ) {
 }

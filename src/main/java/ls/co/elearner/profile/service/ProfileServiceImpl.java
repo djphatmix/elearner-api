@@ -3,6 +3,7 @@ package ls.co.elearner.profile.service;
 import ls.co.elearner.account.dto.FirstAdministratorRequest;
 import ls.co.elearner.account.entity.Account;
 import ls.co.elearner.account.enums.AccountStatus;
+import ls.co.elearner.config.SmsService;
 import ls.co.elearner.exception.ApiException;
 import ls.co.elearner.profile.entity.Profile;
 import ls.co.elearner.profile.enums.Role;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Optional;
@@ -24,16 +26,18 @@ import java.util.Optional;
 public class ProfileServiceImpl implements ProfileService {
 
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
-    private static final String TEMPORARY_PASSWORD_CHARACTERS =
-            "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
-    private static final int TEMPORARY_PASSWORD_LENGTH = 12;
+    private static final String TEMPORARY_PASSWORD_CHARACTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    private static final int TEMPORARY_PASSWORD_LENGTH = 6;
+    private static final Duration TEMPORARY_PASSWORD_VALIDITY = Duration.ofHours(24);
 
     private final ProfileRepository profileRepository;
     private final PasswordEncoder passwordEncoder;
+    private final SmsService smsService;
 
-    public ProfileServiceImpl(ProfileRepository profileRepository, PasswordEncoder passwordEncoder) {
+    public ProfileServiceImpl(ProfileRepository profileRepository, PasswordEncoder passwordEncoder, SmsService smsService) {
         this.profileRepository = profileRepository;
         this.passwordEncoder = passwordEncoder;
+        this.smsService = smsService;
     }
 
     @Override
@@ -135,17 +139,35 @@ public class ProfileServiceImpl implements ProfileService {
         String normalisedEmailAddress = normaliseEmailAddress(firstAdministratorRequest.emailAddress());
         Profile administratorProfile = ProfileMapper.toAdministratorEntity(
                 firstAdministratorRequest, account, normalisedEmailAddress, role, createdAt, dateOfBirth);
-        return profileRepository.save(administratorProfile);
+        Profile savedProfile = profileRepository.save(administratorProfile);
+        if (role != Role.LEARNER) {
+            issueTemporaryPassword(savedProfile);
+        }
+        return savedProfile;
     }
 
     @Override
     @Transactional
-    public String generateTemporaryPassword(Profile profile) {
+    public void resendTemporaryPassword(Long profileId) {
+        Profile profile = getProfile(profileId);
+        if (profile.getStatus() != AccountStatus.PENDING) {
+            throw new ApiException("Temporary password can only be resent to a PENDING profile", HttpStatus.BAD_REQUEST);
+        }
+        issueTemporaryPassword(profile);
+    }
+
+    @Override
+    @Transactional
+    public void issueTemporaryPassword(Profile profile) {
         String temporaryPassword = randomPassword();
         profile.setPassword(passwordEncoder.encode(temporaryPassword));
-        profile.setStatus(AccountStatus.ACTIVE);
+        profile.setPasswordExpiresAt(Instant.now().plus(TEMPORARY_PASSWORD_VALIDITY));
+        profile.setMustChangePassword(true);
+        profile.setStatus(AccountStatus.PENDING);
         profileRepository.save(profile);
-        return temporaryPassword;
+        smsService.sendMessage(profile.getContactNumber(),
+                "Your e-learner temporary password is " + temporaryPassword
+                        + ". It expires in 24 hours. You will be asked to set a new password when you log in.");
     }
 
     private static String randomPassword() {

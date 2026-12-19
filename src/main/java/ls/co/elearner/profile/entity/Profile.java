@@ -56,5 +56,11 @@ public class Profile extends AuditableEntity {
     private Instant lastLogin;
 
     @Column
+    private Instant passwordExpiresAt;
+
+    @Column(nullable = false)
+    private boolean mustChangePassword;
+
+    @Column
     private LocalDate dateOfBirth;
 }

@@ -20,6 +20,7 @@ import java.util.Optional;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private static final String BEARER = "Bearer ";
+    private static final String CHANGE_PASSWORD_PATH = "/api/auth/change-password";
 
     private final JwtTokenService jwtTokenService;
 
@@ -41,6 +42,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
         AuthenticatedUser caller = user.get();
+        if (jwtTokenService.isMustChangePassword(token) && !CHANGE_PASSWORD_PATH.equals(request.getRequestURI())) {
+            response.sendError(HttpStatus.FORBIDDEN.value(), "Password change required");
+            return;
+        }
         AuthContext.set(caller);
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
                 caller.emailAddress(),

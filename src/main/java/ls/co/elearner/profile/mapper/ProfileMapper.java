@@ -50,7 +50,7 @@ public final class ProfileMapper {
         profile.setContactNumber(createTeacherRequest.contactNumber());
         profile.setEmailAddress(createTeacherRequest.emailAddress().toLowerCase());
         profile.setRole(Role.TEACHER);
-        profile.setStatus(AccountStatus.ACTIVE);
+        profile.setStatus(AccountStatus.PENDING);
         profile.setCreatedAt(Instant.now());
         profile.setLastLogin(null);
         return profile;
@@ -92,7 +92,7 @@ public final class ProfileMapper {
         profile.setEmailAddress(normalisedEmailAddress);
         profile.setDateOfBirth(dateOfBirth);
         profile.setRole(role);
-        profile.setStatus(AccountStatus.ACTIVE);
+        profile.setStatus(role == Role.LEARNER ? AccountStatus.ACTIVE : AccountStatus.PENDING);
         profile.setCreatedAt(createdAt);
         profile.setLastLogin(null);
         return profile;

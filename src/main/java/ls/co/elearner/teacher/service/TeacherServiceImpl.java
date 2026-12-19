@@ -91,7 +91,9 @@ public class TeacherServiceImpl implements TeacherService {
         Profile profile = ProfileMapper.toProfile(createTeacherRequest, account);
         Teacher teacher = new Teacher();
         teacher.setProfile(profile);
-        return teacherRepository.save(teacher);
+        Teacher savedTeacher = teacherRepository.save(teacher);
+        profileService.issueTemporaryPassword(profile);
+        return savedTeacher;
     }
 
     @Override
