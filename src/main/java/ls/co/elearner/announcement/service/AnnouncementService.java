@@ -8,6 +8,7 @@ import ls.co.elearner.announcement.repository.AnnouncementRepository;
 import ls.co.elearner.auth.security.AuthenticatedUser;
 import ls.co.elearner.exception.ApiException;
 import ls.co.elearner.grade.entity.Group;
+import ls.co.elearner.notification.service.NotificationService;
 import ls.co.elearner.profile.entity.Profile;
 import ls.co.elearner.profile.repository.ProfileRepository;
 import ls.co.elearner.teacher.service.TeacherService;
@@ -33,13 +34,16 @@ public class AnnouncementService {
     private final AnnouncementRepository announcementRepository;
     private final TeacherService teacherService;
     private final ProfileRepository profileRepository;
+    private final NotificationService notificationService;
 
     public AnnouncementService(AnnouncementRepository announcementRepository,
                                TeacherService teacherService,
-                               ProfileRepository profileRepository) {
+                               ProfileRepository profileRepository,
+                               NotificationService notificationService) {
         this.announcementRepository = announcementRepository;
         this.teacherService = teacherService;
         this.profileRepository = profileRepository;
+        this.notificationService = notificationService;
     }
 
     @Transactional(readOnly = true)
@@ -79,7 +83,9 @@ public class AnnouncementService {
         announcement.setAuthor(author);
         announcement.setTitle(title);
         announcement.setBody(body);
-        return toResponse(announcementRepository.save(announcement), profileId);
+        Announcement saved = announcementRepository.save(announcement);
+        notificationService.notifyClassNotice(profileId, group.getId(), saved.getId(), title, body);
+        return toResponse(saved, profileId);
     }
 
     @Transactional

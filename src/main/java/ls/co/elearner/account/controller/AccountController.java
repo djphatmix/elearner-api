@@ -49,6 +49,10 @@ public class AccountController {
 
     @PutMapping("/{id}")
     public AccountDetailResponse updateAccount(@PathVariable Long id, @Valid @RequestBody UpdateAccountRequest updateAccountRequest) {
+        var caller = AuthContext.get();
+        if (caller.role() != Role.SUPER_ADMIN && !id.equals(caller.accountId())) {
+            throw new ApiException("You can only update your own account", HttpStatus.FORBIDDEN);
+        }
         return accountService.updateAccount(id, updateAccountRequest);
     }
 

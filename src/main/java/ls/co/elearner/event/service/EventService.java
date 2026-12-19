@@ -12,4 +12,8 @@ public interface EventService {
     Event getEvent(Long id);
 
     Page<Event> listEvents(Long accountId, Pageable pageable);
+
+    Event updateEvent(Long id, CreateEventRequest request);
+
+    void deleteEvent(Long id);
 }

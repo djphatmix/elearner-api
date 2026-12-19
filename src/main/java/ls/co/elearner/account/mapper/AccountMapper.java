@@ -73,7 +73,7 @@ public final class AccountMapper {
     public static void updateAccountFromRequest(Account account, UpdateAccountRequest updateAccountRequest) {
         account.setName(updateAccountRequest.name());
         account.setAccountStatus(updateAccountRequest.status());
-        account.setEmailAddress(updateAccountRequest.emailAddress());
+        if (updateAccountRequest.emailAddress() != null) account.setEmailAddress(updateAccountRequest.emailAddress());
         account.setContactNumber(updateAccountRequest.contactNumber());
         if (updateAccountRequest.registrationNumber() != null) account.setRegistrationNumber(updateAccountRequest.registrationNumber());
         if (updateAccountRequest.accountType() != null) account.setAccountType(updateAccountRequest.accountType());

@@ -44,6 +44,8 @@ public class SecurityConfig {
                                 .hasAnyRole("SUPER_ADMIN", "ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/profiles/*", "/api/profiles/*/status", "/api/profiles/*/role")
                                 .hasAnyRole("SUPER_ADMIN", "ADMIN")
+                        // School admins may update their own school account (ownership checked in the controller).
+                        .requestMatchers(HttpMethod.PUT, "/api/accounts/*").hasAnyRole("SUPER_ADMIN", "ADMIN")
                         .requestMatchers("/api/accounts/**", "/api/profiles/**").hasRole("SUPER_ADMIN")
                         // Learners take their own published quizzes.
                         .requestMatchers("/api/learners/me/quizzes/**", "/api/learners/me/quiz-attempts/**").authenticated()
@@ -51,6 +53,9 @@ public class SecurityConfig {
                         .requestMatchers("/api/teachers/*/attendance/**").hasAnyRole("ADMIN", "TEACHER")
                         // Teachers manage assessments for classes and subjects they teach (checked in the service).
                         .requestMatchers("/api/teachers/*/assessments/**").hasAnyRole("ADMIN", "TEACHER")
+                        // Notifications are per-recipient; each user only sees their own (checked in the service).
+                        .requestMatchers(HttpMethod.POST, "/api/notifications/admin/notices").hasAnyRole("ADMIN", "SUPER_ADMIN")
+                        .requestMatchers("/api/notifications/**").authenticated()
                         // Teachers manage class notes for classes they teach (checked in the service).
                         .requestMatchers("/api/teachers/*/notes/**").hasAnyRole("ADMIN", "TEACHER")
                         // Teachers post and read announcements for classes they teach (checked in the service).
@@ -87,6 +92,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/parents/me/children").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/parents/*/children").hasAnyRole("ADMIN", "PARENT")
                         .requestMatchers("/api/parents/**").hasRole("ADMIN")
+                        // Admin approval queue; each request is checked against the admin's own school in the service.
+                        .requestMatchers("/api/requests/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();

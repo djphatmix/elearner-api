@@ -1,5 +1,6 @@
 package ls.co.elearner.event.service;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import ls.co.elearner.account.service.AccountService;
 import ls.co.elearner.event.dto.CreateEventRequest;
@@ -46,5 +47,30 @@ public class EventServiceImpl implements EventService {
     @Transactional(readOnly = true)
     public Page<Event> listEvents(Long accountId, Pageable pageable) {
         return eventRepository.findByAccountId(accountId, pageable);
+    }
+
+    @Override
+    @Transactional
+    public Event updateEvent(Long id, CreateEventRequest request) {
+        Event event = getEvent(id);
+        accountService.getAccount(request.accountId());
+        LocalDate endDate = request.endDate() == null ? request.startDate() : request.endDate();
+        if (endDate.isBefore(request.startDate())) {
+            throw new ApiException("Event end date cannot be before start date", HttpStatus.BAD_REQUEST);
+        }
+        event.setAccountId(request.accountId());
+        event.setTitle(request.title());
+        event.setCategory(request.category());
+        event.setStartDate(request.startDate());
+        event.setEndDate(endDate);
+        event.setDescription(request.description());
+        event.setUpdatedAt(Instant.now());
+        return eventRepository.save(event);
+    }
+
+    @Override
+    @Transactional
+    public void deleteEvent(Long id) {
+        eventRepository.delete(getEvent(id));
     }
 }

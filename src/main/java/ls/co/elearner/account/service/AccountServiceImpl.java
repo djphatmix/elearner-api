@@ -98,7 +98,9 @@ public class AccountServiceImpl implements AccountService {
 
         // Verify email is available if it changed
         String oldEmail = account.getEmailAddress().toLowerCase();
-        String newEmail = updateAccountRequest.emailAddress().toLowerCase();
+        String newEmail = updateAccountRequest.emailAddress() == null
+                ? oldEmail
+                : updateAccountRequest.emailAddress().toLowerCase();
         if (!oldEmail.equals(newEmail)) {
             profileService.checkIfEmailAddressAlreadyExists(newEmail);
         }
