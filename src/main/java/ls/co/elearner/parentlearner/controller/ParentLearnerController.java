@@ -36,14 +36,6 @@ public class ParentLearnerController {
         this.learnerRepository = learnerRepository;
     }
 
-    @GetMapping("/me/children")
-    public List<LearnerListItemResponse> myChildren() {
-        Long profileId = currentProfileId();
-        return parentLearnerService.listChildren(profileId).stream()
-                .map(LearnerMapper::toListItemResponse)
-                .toList();
-    }
-
     @GetMapping("/{parentProfileId}/children")
     public List<LearnerListItemResponse> childrenOf(@PathVariable Long parentProfileId) {
         var user = AuthContext.get();
@@ -86,13 +78,5 @@ public class ParentLearnerController {
         if (!caller.accountId().equals(parentAccountId) || !caller.accountId().equals(learnerAccountId)) {
             throw new ApiException("You can only link users of your own school", HttpStatus.FORBIDDEN);
         }
-    }
-
-    private Long currentProfileId() {
-        var user = AuthContext.get();
-        if (user == null) {
-            throw new ApiException("Not authenticated", HttpStatus.UNAUTHORIZED);
-        }
-        return user.profileId();
     }
 }

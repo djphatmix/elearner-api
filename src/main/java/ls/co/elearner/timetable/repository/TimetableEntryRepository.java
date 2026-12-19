@@ -12,7 +12,7 @@ public interface TimetableEntryRepository extends JpaRepository<TimetableEntry, 
     @EntityGraph(attributePaths = {"group", "group.grade", "subject", "period", "teacher"})
     List<TimetableEntry> findByGroupGradeAccountIdOrderByPeriodStartTimeAsc(Long accountId);
 
-    @EntityGraph(attributePaths = {"group", "subject", "period", "teacher"})
+    @EntityGraph(attributePaths = {"group", "subject", "period", "teacher", "teacher.profile"})
     List<TimetableEntry> findByGroupIdOrderByPeriodStartTimeAsc(Long groupId);
 
     @EntityGraph(attributePaths = {"group", "group.grade", "subject", "period"})

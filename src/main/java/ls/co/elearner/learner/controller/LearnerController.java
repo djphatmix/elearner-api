@@ -1,6 +1,8 @@
 package ls.co.elearner.learner.controller;
 
 import jakarta.validation.Valid;
+import ls.co.elearner.auth.security.AuthContext;
+import ls.co.elearner.exception.ApiException;
 import ls.co.elearner.learner.dto.AllocateLearnersRequest;
 import ls.co.elearner.learner.dto.AllocationHistoryResponse;
 import ls.co.elearner.learner.dto.CreateLearnerRequest;
@@ -11,6 +13,8 @@ import ls.co.elearner.learner.dto.UpdateLearnerRequest;
 import ls.co.elearner.learner.mapper.LearnerGroupAllocationMapper;
 import ls.co.elearner.learner.mapper.LearnerMapper;
 import ls.co.elearner.learner.service.LearnerService;
+import ls.co.elearner.profile.enums.Role;
+import ls.co.elearner.timetable.dto.MyTimetableEntryResponse;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -53,9 +57,27 @@ public class LearnerController {
         return LearnerMapper.toListItemResponse(learnerService.getLearner(id));
     }
 
-    @GetMapping("/by-profile/{profileId}")
+    @GetMapping("/profile/{profileId}")
     public LearnerListItemResponse getLearnerByProfile(@PathVariable Long profileId) {
+        var caller = AuthContext.get();
+        if (caller == null) {
+            throw new ApiException("Sign in to continue", HttpStatus.UNAUTHORIZED);
+        }
+        boolean staff = caller.role() == Role.SUPER_ADMIN || caller.role() == Role.ADMIN || caller.role() == Role.TEACHER;
+        if (!staff && !(caller.role() == Role.LEARNER && caller.profileId().equals(profileId))) {
+            throw new ApiException("You can only view your own learner record", HttpStatus.FORBIDDEN);
+        }
         return LearnerMapper.toListItemResponse(learnerService.getLearnerByProfile(profileId));
+    }
+
+    @GetMapping("/{learnerId}/timetable")
+    public List<MyTimetableEntryResponse> getLearnerTimetable(@PathVariable Long learnerId) {
+        var caller = AuthContext.get();
+        if (caller == null) {
+            throw new ApiException("Sign in to continue", HttpStatus.UNAUTHORIZED);
+        }
+        boolean staff = caller.role() == Role.SUPER_ADMIN || caller.role() == Role.ADMIN || caller.role() == Role.TEACHER;
+        return learnerService.getLearnerTimetable(learnerId, caller.profileId(), staff);
     }
 
     @GetMapping("/{id}/allocation-history")

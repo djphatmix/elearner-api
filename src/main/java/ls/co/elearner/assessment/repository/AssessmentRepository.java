@@ -17,4 +17,11 @@ public interface AssessmentRepository extends JpaRepository<Assessment, Long> {
     List<Assessment> findByAccountIdAndGroupIdAndSubjectId(Long accountId, Long groupId, Long subjectId);
 
     Optional<Assessment> findByIdAndAccountId(Long id, Long accountId);
+
+    List<Assessment> findByGroupIdOrderByDueDateAscIdAsc(Long groupId);
+
+    List<Assessment> findByQuizId(Long quizId);
+
+    Optional<Assessment> findByQuizIdAndGroupId(Long quizId, Long groupId);
+
 }

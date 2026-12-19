@@ -5,6 +5,7 @@ import lombok.Getter;
 import lombok.Setter;
 import ls.co.elearner.common.entity.AuditableEntity;
 import ls.co.elearner.grade.entity.Group;
+import ls.co.elearner.quiz.entity.Quiz;
 import ls.co.elearner.subject.entity.Subject;
 
 import java.math.BigDecimal;
@@ -53,4 +54,8 @@ public class Assessment extends AuditableEntity {
     @Enumerated(EnumType.STRING)
     @Column(length = 20)
     private AssessmentCategory category;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "quiz_id")
+    private Quiz quiz;
 }

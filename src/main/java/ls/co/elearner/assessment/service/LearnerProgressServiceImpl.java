@@ -12,11 +12,8 @@ import ls.co.elearner.learner.entity.Learner;
 import ls.co.elearner.learner.repository.LearnerRepository;
 import ls.co.elearner.profile.enums.Role;
 import ls.co.elearner.subject.entity.Subject;
-import ls.co.elearner.term.entity.Term;
-import ls.co.elearner.term.repository.TermRepository;
 import ls.co.elearner.timetable.repository.TimetableEntryRepository;
 import ls.co.elearner.exception.ApiException;
-import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -50,18 +47,15 @@ public class LearnerProgressServiceImpl implements LearnerProgressService {
     private final LearnerRepository learnerRepository;
     private final AssessmentRepository assessmentRepository;
     private final AssessmentMarkRepository assessmentMarkRepository;
-    private final TermRepository termRepository;
     private final TimetableEntryRepository timetableEntryRepository;
 
     public LearnerProgressServiceImpl(LearnerRepository learnerRepository,
                                       AssessmentRepository assessmentRepository,
                                       AssessmentMarkRepository assessmentMarkRepository,
-                                      TermRepository termRepository,
                                       TimetableEntryRepository timetableEntryRepository) {
         this.learnerRepository = learnerRepository;
         this.assessmentRepository = assessmentRepository;
         this.assessmentMarkRepository = assessmentMarkRepository;
-        this.termRepository = termRepository;
         this.timetableEntryRepository = timetableEntryRepository;
     }
 
@@ -103,7 +97,6 @@ public class LearnerProgressServiceImpl implements LearnerProgressService {
                 .filter(a -> Objects.equals(a.getSubject().getId(), subject.getId()))
                 .toList();
 
-        LocalDate start = termFor(accountId, today).map(Term::getStartDate).orElse(from);
         Map<Long, List<AssessmentMark>> marksByAssessment = loadMarks(subjectAssessments);
 
         List<ProgressPoint> points = new ArrayList<>();
@@ -111,9 +104,8 @@ public class LearnerProgressServiceImpl implements LearnerProgressService {
             YearMonth ym = YearMonth.from(today).minusMonths(i);
             LocalDate monthStart = ym.atDay(1);
             LocalDate monthEnd = ym.atEndOfMonth();
-            LocalDate windowStart = monthStart.isBefore(start) ? start : monthStart;
             points.add(buildPoint(learnerId, groupId, subjectAssessments, marksByAssessment,
-                    windowStart, monthEnd, monthStart, monthEnd));
+                    monthStart, monthEnd, monthStart, monthEnd));
         }
         return new LearnerProgressResponse(from, today, subjectOptions, subject.getId(), subject.getName(), points);
     }
@@ -221,12 +213,6 @@ public class LearnerProgressServiceImpl implements LearnerProgressService {
             return assessedSubjects.get(0);
         }
         return taughtSubjects.isEmpty() ? null : taughtSubjects.get(0);
-    }
-
-    private java.util.Optional<Term> termFor(Long accountId, LocalDate today) {
-        return termRepository.findByAccountId(accountId, Sort.by("startDate")).stream()
-                .filter(t -> !today.isBefore(t.getStartDate()) && !today.isAfter(t.getEndDate().toLocalDate()))
-                .findFirst();
     }
 
     private void assertTeacherTeachesGroup(AuthenticatedUser caller, Long groupId) {

@@ -21,6 +21,8 @@ import ls.co.elearner.learner.repository.LearnerRepository;
 import ls.co.elearner.profile.entity.Profile;
 import ls.co.elearner.profile.mapper.ProfileMapper;
 import ls.co.elearner.profile.service.ProfileService;
+import ls.co.elearner.timetable.dto.MyTimetableEntryResponse;
+import ls.co.elearner.timetable.repository.TimetableEntryRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -44,6 +46,7 @@ public class LearnerServiceImpl implements LearnerService {
     private final GradeService gradeService;
     private final ActivityService activityService;
     private final ActivityActor activityActor;
+    private final TimetableEntryRepository timetableEntryRepository;
 
     public LearnerServiceImpl(LearnerRepository learnerRepository,
                               LearnerGroupAllocationRepository learnerGroupAllocationRepository,
@@ -51,7 +54,8 @@ public class LearnerServiceImpl implements LearnerService {
                               AccountService accountService,
                               GradeService gradeService,
                               ActivityService activityService,
-                              ActivityActor activityActor) {
+                              ActivityActor activityActor,
+                              TimetableEntryRepository timetableEntryRepository) {
         this.learnerRepository = learnerRepository;
         this.learnerGroupAllocationRepository = learnerGroupAllocationRepository;
         this.profileService = profileService;
@@ -59,6 +63,32 @@ public class LearnerServiceImpl implements LearnerService {
         this.gradeService = gradeService;
         this.activityService = activityService;
         this.activityActor = activityActor;
+        this.timetableEntryRepository = timetableEntryRepository;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<MyTimetableEntryResponse> getLearnerTimetable(Long learnerId, Long callerProfileId, boolean staff) {
+        Learner learner = getLearner(learnerId);
+        if (!staff && !Objects.equals(learner.getProfile().getId(), callerProfileId)) {
+            throw new ApiException("You can only view your own timetable", HttpStatus.FORBIDDEN);
+        }
+        if (learner.getGroup() == null) {
+            return List.of();
+        }
+        return timetableEntryRepository.findByGroupIdOrderByPeriodStartTimeAsc(learner.getGroup().getId())
+                .stream()
+                .map(entry -> new MyTimetableEntryResponse(
+                        entry.getId(),
+                        entry.getDayOfWeek(),
+                        entry.getPeriod().getName(),
+                        entry.getPeriod().getStartTime(),
+                        entry.getPeriod().getEndTime(),
+                        entry.getSubject().getName(),
+                        entry.getTeacher() != null ? entry.getTeacher().getProfile().getFirstName()
+                                + " " + entry.getTeacher().getProfile().getLastName() : null,
+                        entry.getRoom()))
+                .toList();
     }
 
     @Override

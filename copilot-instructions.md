@@ -88,6 +88,14 @@ Pass one request DTO into a service method when several fields belong to one act
 - Keep secrets (for example the OpenAI key) in environment variables. Never commit them to source or to `application.yml`.
 - Note that the current `/api/notes` and `/api/quizzes` endpoints have no authentication. Do not expose new endpoints without an access check, and do not weaken the existing ones.
 
+## Endpoint paths and security rules
+
+- Name lookup routes as `/{resource}/profile/{id}` or `/{resource}/{id}/...`. Do not use `by-` in paths (no `/by-profile/`).
+- Never use `me` in URL paths (for example `/api/learners/me/timetable`). Use the database id of the resource instead (for example `/api/learners/{learnerId}/timetable`). The UI resolves that id first, usually through a lookup such as `/api/learners/profile/{profileId}`. Do not use the profile id, the account id, or the JWT claims as a substitute for the database id.
+- `SecurityConfig` rules are matched in order. Put a specific rule (for example `GET /api/learners/*/timetable`) before any broad rule such as `GET /api/learners/**`. A broad rule that comes first makes the specific rule useless and returns 403.
+- A new or changed endpoint that a non-staff user calls must check ownership in the service. Staff roles may read any record, and other callers may read only their own record. Throw `ApiException` for 403 and 404, because `ResponseStatusException` is not mapped by `ApiExceptionHandler` and returns 500.
+- Before you report an endpoint as done, call it over HTTP as each role that uses it (log in first). Confirm the expected 200 for the owner and 403 for another user. Do not rely on compile success alone.
+
 ## Coding style
 
 - Follow the existing formatting: four-space indentation, one top-level class per file, imports without wildcards.

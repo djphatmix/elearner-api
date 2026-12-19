@@ -49,7 +49,14 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/profiles/*/temporary-password").hasAnyRole("SUPER_ADMIN", "ADMIN")
                         .requestMatchers("/api/accounts/**", "/api/profiles/**").hasRole("SUPER_ADMIN")
                         // Learners take their own published quizzes.
-                        .requestMatchers("/api/learners/me/quizzes/**", "/api/learners/me/quiz-attempts/**").authenticated()
+                        .requestMatchers("/api/learners/*/quizzes/**", "/api/learners/*/quiz-attempts/**").authenticated()
+                        // Learners read their own timetable; the controller resolves the caller's own profile.
+                        .requestMatchers(HttpMethod.GET, "/api/learners/*/timetable").authenticated()
+                        // Learners read their own captured marks; the service limits them to their own profile.
+                        .requestMatchers(HttpMethod.GET, "/api/learners/*/assessments").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/learners/*/dashboard").authenticated()
+                        // Learners read their own learner record; the controller limits them to their own profile.
+                        .requestMatchers(HttpMethod.GET, "/api/learners/profile/*").authenticated()
                         // Teachers record attendance for their own lessons (ownership checked in the service).
                         .requestMatchers("/api/teachers/*/attendance/**").hasAnyRole("ADMIN", "TEACHER")
                         // Teachers manage assessments for classes and subjects they teach (checked in the service).
@@ -90,7 +97,6 @@ public class SecurityConfig {
                         // Notes are a teacher workflow, also usable by admins.
                         .requestMatchers("/api/notes/**").hasAnyRole("ADMIN", "TEACHER")
                         // Parents read their own children; only admins link or unlink them.
-                        .requestMatchers(HttpMethod.GET, "/api/parents/me/children").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/parents/*/children").hasAnyRole("ADMIN", "PARENT")
                         .requestMatchers("/api/parents/**").hasRole("ADMIN")
                         // Admin approval queue; each request is checked against the admin's own school in the service.

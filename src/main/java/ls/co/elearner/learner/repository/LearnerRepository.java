@@ -13,6 +13,7 @@ import java.util.Optional;
 
 public interface LearnerRepository extends JpaRepository<Learner, Long> {
 
+    @EntityGraph(attributePaths = {"profile", "profile.account", "group", "group.grade"})
     Optional<Learner> findByProfileId(Long profileId);
 
     @Override

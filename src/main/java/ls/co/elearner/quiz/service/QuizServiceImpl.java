@@ -1,5 +1,6 @@
 package ls.co.elearner.quiz.service;
 
+import ls.co.elearner.assessment.service.QuizAssessmentSync;
 import ls.co.elearner.auth.security.AuthenticatedUser;
 import ls.co.elearner.exception.ApiException;
 import ls.co.elearner.grade.entity.Grade;
@@ -93,6 +94,7 @@ public class QuizServiceImpl implements QuizService {
     private final ProfileRepository profileRepository;
     private final TeacherService teacherService;
     private final KnowledgeBaseService knowledgeBaseService;
+    private final QuizAssessmentSync quizAssessmentSync;
     private final ChatClient chatClient;
 
     public QuizServiceImpl(QuizRepository quizRepository,
@@ -103,6 +105,7 @@ public class QuizServiceImpl implements QuizService {
                            ProfileRepository profileRepository,
                            TeacherService teacherService,
                            KnowledgeBaseService knowledgeBaseService,
+                           QuizAssessmentSync quizAssessmentSync,
                            ChatClient.Builder chatClientBuilder) {
         this.quizRepository = quizRepository;
         this.quizPublicationRepository = quizPublicationRepository;
@@ -112,6 +115,7 @@ public class QuizServiceImpl implements QuizService {
         this.profileRepository = profileRepository;
         this.teacherService = teacherService;
         this.knowledgeBaseService = knowledgeBaseService;
+        this.quizAssessmentSync = quizAssessmentSync;
         this.chatClient = chatClientBuilder.build();
     }
 
@@ -275,9 +279,11 @@ public class QuizServiceImpl implements QuizService {
             return created;
         });
         publication.setGroupIds(new HashSet<>(chosen));
-        publication.setPublishedBy(profileOf(profileId));
+        Profile publisher = profileOf(profileId);
+        publication.setPublishedBy(publisher);
         publication.setPublishedAt(Instant.now());
         quizPublicationRepository.save(publication);
+        quizAssessmentSync.syncPublication(publication, publisher.getAccount().getId());
         return toRow(quiz, profileId);
     }
 
@@ -287,6 +293,7 @@ public class QuizServiceImpl implements QuizService {
         Quiz quiz = requireQuiz(quizId);
         requireTeachesGradeSubject(profileId, caller, quiz.getGrade().getId(), quiz.getSubject().getId());
         quizPublicationRepository.deleteByQuizId(quizId);
+        quizAssessmentSync.removeAllForQuiz(quizId);
         return toRow(quiz, profileId);
     }
 
@@ -449,7 +456,7 @@ public class QuizServiceImpl implements QuizService {
     }
 
     /** The score of one finished attempt, from its own copy of the questions (or the quiz's, for older attempts). */
-    static Score scoreAttempt(Quiz quiz, QuizAttempt attempt) {
+    public static Score scoreAttempt(Quiz quiz, QuizAttempt attempt) {
         List<QuizQuestionData> questions = attempt.getQuestions() != null ? attempt.getQuestions() : quiz.getQuestions();
         int total = questions.size();
         int correct = 0;
@@ -470,7 +477,7 @@ public class QuizServiceImpl implements QuizService {
         return new Score(correct, answered, total, percent, totalMs, averageMs);
     }
 
-    record Score(int correct, int answered, int total, int percent, long totalMs, long averageMs) {
+    public record Score(int correct, int answered, int total, int percent, long totalMs, long averageMs) {
     }
 
     /** Checks and tidies approved questions. Throws the message the teacher's screen has always shown. */

@@ -1,5 +1,6 @@
 package ls.co.elearner.quiz.service;
 
+import ls.co.elearner.assessment.service.QuizAssessmentSync;
 import ls.co.elearner.auth.security.AuthContext;
 import ls.co.elearner.auth.security.AuthenticatedUser;
 import ls.co.elearner.exception.BusinessRuleException;
@@ -63,6 +64,8 @@ class QuizServiceImplTest {
     private TeacherService teacherService;
     @Mock
     private KnowledgeBaseService knowledgeBaseService;
+    @Mock
+    private QuizAssessmentSync quizAssessmentSync;
 
     private ChatClient.Builder chatClientBuilder;
     private ChatClient chatClient;
@@ -76,7 +79,7 @@ class QuizServiceImplTest {
         when(chatClientBuilder.build()).thenReturn(chatClient);
 
         quizService = new QuizServiceImpl(quizRepository, quizPublicationRepository, quizAttemptRepository,
-                groupRepository, learnerRepository, profileRepository, teacherService, knowledgeBaseService, chatClientBuilder);
+                groupRepository, learnerRepository, profileRepository, teacherService, knowledgeBaseService, quizAssessmentSync, chatClientBuilder);
 
         caller = new AuthenticatedUser(PROFILE_ID, 1L, "teacher@example.com", Role.TEACHER);
         AuthContext.set(caller);

@@ -1,5 +1,6 @@
 package ls.co.elearner.quiz.service;
 
+import ls.co.elearner.assessment.service.QuizAssessmentSync;
 import ls.co.elearner.exception.ApiException;
 import ls.co.elearner.learner.entity.Learner;
 import ls.co.elearner.learner.repository.LearnerRepository;
@@ -25,6 +26,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -46,15 +48,18 @@ public class QuizAttemptServiceImpl implements QuizAttemptService {
     private final QuizPublicationRepository quizPublicationRepository;
     private final QuizAttemptRepository quizAttemptRepository;
     private final LearnerRepository learnerRepository;
+    private final QuizAssessmentSync quizAssessmentSync;
 
     public QuizAttemptServiceImpl(QuizRepository quizRepository,
                                   QuizPublicationRepository quizPublicationRepository,
                                   QuizAttemptRepository quizAttemptRepository,
-                                  LearnerRepository learnerRepository) {
+                                  LearnerRepository learnerRepository,
+                                  QuizAssessmentSync quizAssessmentSync) {
         this.quizRepository = quizRepository;
         this.quizPublicationRepository = quizPublicationRepository;
         this.quizAttemptRepository = quizAttemptRepository;
         this.learnerRepository = learnerRepository;
+        this.quizAssessmentSync = quizAssessmentSync;
     }
 
     @Override
@@ -164,6 +169,8 @@ public class QuizAttemptServiceImpl implements QuizAttemptService {
         }
         applyProgress(attempt.getQuiz(), attempt, progress);
         attempt.setCompletedAt(attempt.getUpdatedAt());
+        QuizServiceImpl.Score score = QuizServiceImpl.scoreAttempt(attempt.getQuiz(), attempt);
+        quizAssessmentSync.recordMark(attempt.getQuiz(), attempt.getGroup(), learner, BigDecimal.valueOf(score.correct()));
         return buildResult(attempt.getQuiz(), attempt);
     }
 
@@ -204,20 +211,10 @@ public class QuizAttemptServiceImpl implements QuizAttemptService {
     }
 
     private MyQuizRowResponse buildRow(Learner learner, Quiz quiz, QuizPublication publication) {
-        List<QuizAttempt> attempts = ascendingAttempts(quiz.getId(), learner.getId());
-        QuizAttempt open = attempts.stream().filter(a -> a.getCompletedAt() == null).findFirst().orElse(null);
-        List<QuizAttempt> done = attempts.stream().filter(a -> a.getCompletedAt() != null).toList();
-        QuizAttempt lastDone = done.isEmpty() ? null : done.get(done.size() - 1);
-        QuizServiceImpl.Score lastScore = lastDone == null ? null : QuizServiceImpl.scoreAttempt(quiz, lastDone);
-        String status = open != null ? "IN_PROGRESS" : !done.isEmpty() ? "DONE" : "NEW";
-        MyQuizRowResponse.Latest latest = lastDone == null || lastScore == null ? null
-                : new MyQuizRowResponse.Latest(lastDone.getId(), lastScore.correct(), lastScore.total(), lastScore.percent(),
-                        lastDone.getCompletedAt().toString());
-        Integer bestPercent = done.isEmpty() ? null
-                : done.stream().mapToInt(a -> QuizServiceImpl.scoreAttempt(quiz, a).percent()).max().orElse(0);
+        QuizAttemptState state = QuizAttemptState.of(quiz, ascendingAttempts(quiz.getId(), learner.getId()));
         return new MyQuizRowResponse(quiz.getId(), quiz.getSubject().getName(), quiz.getTopic(), quiz.getQuestions().size(),
-                publication.getPublishedAt().toString(), fullName(publication.getPublishedBy()), status,
-                open == null ? null : open.getId(), done.size(), latest, bestPercent);
+                publication.getPublishedAt().toString(), fullName(publication.getPublishedBy()), state.status(),
+                state.openAttemptId(), state.completedCount(), state.latest(), state.bestPercent());
     }
 
     /** Checks what the screen sent and writes it into the attempt. A question's time can only grow, never shrink. */

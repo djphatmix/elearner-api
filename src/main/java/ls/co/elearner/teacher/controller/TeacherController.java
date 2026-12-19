@@ -76,7 +76,7 @@ public class TeacherController {
         return TeacherMapper.toDetailResponse(teacherService.updatePersonalDetails(id, request));
     }
 
-    @GetMapping("/by-profile/{profileId}")
+    @GetMapping("/profile/{profileId}")
     public TeacherDetailResponse getTeacherByProfile(@PathVariable Long profileId) {
         return TeacherMapper.toDetailResponse(teacherService.getTeacherByProfile(profileId, AuthContext.get()));
     }
