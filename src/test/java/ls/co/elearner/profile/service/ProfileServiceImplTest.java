@@ -34,7 +34,7 @@ class ProfileServiceImplTest {
     void setUp() {
         profileRepository = mock(ProfileRepository.class);
         when(profileRepository.save(any(Profile.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        profileService = new ProfileServiceImpl(profileRepository, new BCryptPasswordEncoder(), mock(SmsService.class));
+        profileService = new ProfileServiceImpl(profileRepository, new BCryptPasswordEncoder(), mock(SmsService.class), "https://elearner-ui.example.test");
     }
 
     @Test

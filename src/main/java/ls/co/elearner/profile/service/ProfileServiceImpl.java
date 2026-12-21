@@ -10,6 +10,7 @@ import ls.co.elearner.profile.enums.Role;
 import ls.co.elearner.profile.mapper.ProfileMapper;
 import ls.co.elearner.profile.repository.ProfileRepository;
 import org.springframework.data.domain.Page;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -33,11 +34,14 @@ public class ProfileServiceImpl implements ProfileService {
     private final ProfileRepository profileRepository;
     private final PasswordEncoder passwordEncoder;
     private final SmsService smsService;
+    private final String uiUrl;
 
-    public ProfileServiceImpl(ProfileRepository profileRepository, PasswordEncoder passwordEncoder, SmsService smsService) {
+    public ProfileServiceImpl(ProfileRepository profileRepository, PasswordEncoder passwordEncoder, SmsService smsService,
+                              @Value("${app.ui-url}") String uiUrl) {
         this.profileRepository = profileRepository;
         this.passwordEncoder = passwordEncoder;
         this.smsService = smsService;
+        this.uiUrl = uiUrl;
     }
 
     @Override
@@ -166,8 +170,9 @@ public class ProfileServiceImpl implements ProfileService {
         profile.setStatus(AccountStatus.PENDING);
         profileRepository.save(profile);
         smsService.sendMessage(profile.getContactNumber(),
-                "Your e-learner temporary password is " + temporaryPassword
-                        + ". It expires in 24 hours. You will be asked to set a new password when you log in.");
+                "Hi " + profile.getFirstName() + ", your temporary eLearner password is " + temporaryPassword
+                        + ", and expires in 24 hours. Kindly log into the app using the following link "
+                        + uiUrl + ".");
     }
 
     private static String randomPassword() {
