@@ -21,7 +21,7 @@ import java.util.List;
 @EnableWebSecurity
 public class SecurityConfig {
 
-    @Value("${app.cors.allowed-origins:http://localhost:5173}")
+    @Value("${app.allowed-origins:http://localhost:5173}")
     private List<String> allowedOrigins;
 
     @Bean
