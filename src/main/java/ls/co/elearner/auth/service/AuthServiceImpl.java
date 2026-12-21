@@ -81,6 +81,6 @@ public class AuthServiceImpl implements AuthService {
         String token = jwtTokenService.issue(user, mustChangePassword);
         return new LoginResult(token, new LoginResponse(profile.getId(), accountId,
                 profile.getFirstName(), profile.getLastName(), profile.getEmailAddress(), profile.getRole(),
-                mustChangePassword));
+                mustChangePassword, token));
     }
 }

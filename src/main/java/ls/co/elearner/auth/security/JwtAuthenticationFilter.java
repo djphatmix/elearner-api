@@ -2,7 +2,6 @@ package ls.co.elearner.auth.security;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
-import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
@@ -60,14 +59,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     }
 
     private String resolveToken(HttpServletRequest request) {
-        Cookie[] cookies = request.getCookies();
-        if (cookies != null) {
-            for (Cookie cookie : cookies) {
-                if (AuthCookies.NAME.equals(cookie.getName()) && !cookie.getValue().isBlank()) {
-                    return cookie.getValue();
-                }
-            }
-        }
         String header = request.getHeader("Authorization");
         if (header != null && header.startsWith(BEARER)) {
             return header.substring(BEARER.length()).trim();
