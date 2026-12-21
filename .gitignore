@@ -13,6 +13,9 @@ application-local.yml
 application-local.properties
 *.local
 
+# Local Heroku config script holding secrets
+scripts/heroku.txt
+
 # Logs and temporary files
 logs/
 *.log
