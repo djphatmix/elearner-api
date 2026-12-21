@@ -68,7 +68,7 @@ public class QuizServiceImpl implements QuizService {
     private static final double SLOW_FACTOR = 1.5;
     private static final int SLOW_MIN_LEARNERS = 3;
 
-    private static final String QUIZ_WRITER_SYSTEM_PROMPT = """
+    static final String QUIZ_WRITER_SYSTEM_PROMPT = """
             # ROLE: QUIZ WRITER
 
             You write multiple choice questions for a school quiz, based only on the class material given to you.
@@ -403,7 +403,7 @@ public class QuizServiceImpl implements QuizService {
         return profileRepository.getReferenceById(profileId);
     }
 
-    private static String schoolIdOf(Grade grade) {
+    static String schoolIdOf(Grade grade) {
         return String.valueOf(grade.getAccount().getId());
     }
 
@@ -457,12 +457,19 @@ public class QuizServiceImpl implements QuizService {
 
     /** The score of one finished attempt, from its own copy of the questions (or the quiz's, for older attempts). */
     public static Score scoreAttempt(Quiz quiz, QuizAttempt attempt) {
-        List<QuizQuestionData> questions = attempt.getQuestions() != null ? attempt.getQuestions() : quiz.getQuestions();
+        return scoreAttempt(attempt.getQuestions() != null ? attempt.getQuestions() : quiz.getQuestions(), attempt);
+    }
+
+    public static Score scoreAttempt(List<QuizQuestionData> questions, QuizAttempt attempt) {
+        return scoreAnswers(questions, attempt.getAnswers(), attempt.getDurationsMs());
+    }
+
+    public static Score scoreAnswers(List<QuizQuestionData> questions, List<Integer> answers, List<Long> durationsMs) {
         int total = questions.size();
         int correct = 0;
         int answered = 0;
         for (int i = 0; i < total; i++) {
-            Integer chosen = answerAt(attempt, i);
+            Integer chosen = i < answers.size() ? answers.get(i) : null;
             if (chosen == null) {
                 continue;
             }
@@ -471,7 +478,7 @@ public class QuizServiceImpl implements QuizService {
                 correct++;
             }
         }
-        long totalMs = attempt.getDurationsMs().stream().filter(java.util.Objects::nonNull).mapToLong(Long::longValue).sum();
+        long totalMs = durationsMs.stream().filter(java.util.Objects::nonNull).mapToLong(Long::longValue).sum();
         int percent = total == 0 ? 0 : Math.round((correct * 100f) / total);
         long averageMs = total == 0 ? 0 : Math.round((double) totalMs / total);
         return new Score(correct, answered, total, percent, totalMs, averageMs);
@@ -482,11 +489,15 @@ public class QuizServiceImpl implements QuizService {
 
     /** Checks and tidies approved questions. Throws the message the teacher's screen has always shown. */
     static List<QuizQuestionData> cleanQuestions(List<QuizQuestionData> questions) {
+        return cleanQuestions(questions, MAX_QUESTIONS);
+    }
+
+    static List<QuizQuestionData> cleanQuestions(List<QuizQuestionData> questions, int maxQuestions) {
         if (questions == null || questions.isEmpty()) {
             throw new ApiException("A quiz needs at least one question", HttpStatus.BAD_REQUEST);
         }
-        if (questions.size() > MAX_QUESTIONS) {
-            throw new ApiException("A quiz can have up to " + MAX_QUESTIONS + " questions", HttpStatus.BAD_REQUEST);
+        if (questions.size() > maxQuestions) {
+            throw new ApiException("A quiz can have up to " + maxQuestions + " questions", HttpStatus.BAD_REQUEST);
         }
         List<QuizQuestionData> cleaned = new ArrayList<>();
         for (int i = 0; i < questions.size(); i++) {

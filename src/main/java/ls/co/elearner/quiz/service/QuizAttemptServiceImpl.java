@@ -41,8 +41,8 @@ import java.util.stream.Collectors;
 public class QuizAttemptServiceImpl implements QuizAttemptService {
 
     private static final long MAX_QUESTION_MS = 60L * 60 * 1000;
-    private static final int OPTIONS = 4;
-    private static final List<String> DIFFICULTY_ORDER = List.of("simple", "moderate", "advanced");
+    static final int OPTIONS = 4;
+    static final List<String> DIFFICULTY_ORDER = List.of("simple", "moderate", "advanced");
 
     private final QuizRepository quizRepository;
     private final QuizPublicationRepository quizPublicationRepository;
@@ -156,7 +156,7 @@ public class QuizAttemptServiceImpl implements QuizAttemptService {
         if (attempt.getCompletedAt() != null) {
             throw new ApiException("This attempt has already been submitted", HttpStatus.BAD_REQUEST);
         }
-        applyProgress(attempt.getQuiz(), attempt, progress);
+        applyProgress(questionsOf(attempt.getQuiz(), attempt).size(), attempt, progress);
     }
 
     @Override
@@ -167,7 +167,7 @@ public class QuizAttemptServiceImpl implements QuizAttemptService {
         if (attempt.getCompletedAt() != null) {
             throw new ApiException("This attempt has already been submitted", HttpStatus.BAD_REQUEST);
         }
-        applyProgress(attempt.getQuiz(), attempt, progress);
+        applyProgress(questionsOf(attempt.getQuiz(), attempt).size(), attempt, progress);
         attempt.setCompletedAt(attempt.getUpdatedAt());
         QuizServiceImpl.Score score = QuizServiceImpl.scoreAttempt(attempt.getQuiz(), attempt);
         quizAssessmentSync.recordMark(attempt.getQuiz(), attempt.getGroup(), learner, BigDecimal.valueOf(score.correct()));
@@ -218,8 +218,7 @@ public class QuizAttemptServiceImpl implements QuizAttemptService {
     }
 
     /** Checks what the screen sent and writes it into the attempt. A question's time can only grow, never shrink. */
-    private void applyProgress(Quiz quiz, QuizAttempt attempt, AttemptProgressRequest progress) {
-        int n = questionsOf(quiz, attempt).size();
+    static void applyProgress(int n, QuizAttempt attempt, AttemptProgressRequest progress) {
         if (progress == null || progress.answers() == null || progress.durationsMs() == null) {
             throw new ApiException("Nothing to save", HttpStatus.BAD_REQUEST);
         }

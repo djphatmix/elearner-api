@@ -50,6 +50,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/accounts/**", "/api/profiles/**").hasRole("SUPER_ADMIN")
                         // Learners take their own published quizzes.
                         .requestMatchers("/api/learners/*/quizzes/**", "/api/learners/*/quiz-attempts/**").authenticated()
+                        // Learners generate and take their own practice quizzes; the service checks ownership.
+                        .requestMatchers("/api/learners/*/practise-quizzes/**").authenticated()
                         // Learners read their own timetable; the controller resolves the caller's own profile.
                         .requestMatchers(HttpMethod.GET, "/api/learners/*/timetable").authenticated()
                         // Learners read their own captured marks; the service limits them to their own profile.
