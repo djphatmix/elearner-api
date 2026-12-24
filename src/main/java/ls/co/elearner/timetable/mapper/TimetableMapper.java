@@ -12,6 +12,7 @@ public final class TimetableMapper {
         return new ClassTimetableEntryResponse(
                 entry.getId(),
                 entry.getGroup().getId(),
+                entry.getYear(),
                 entry.getPeriod().getId(),
                 entry.getDayOfWeek(),
                 entry.getSubject().getId(),

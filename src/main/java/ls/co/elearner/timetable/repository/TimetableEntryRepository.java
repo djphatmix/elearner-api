@@ -10,7 +10,13 @@ import java.util.Optional;
 public interface TimetableEntryRepository extends JpaRepository<TimetableEntry, Long> {
 
     @EntityGraph(attributePaths = {"group", "group.grade", "subject", "period", "teacher"})
+    List<TimetableEntry> findByGroupGradeAccountIdAndYearOrderByPeriodStartTimeAsc(Long accountId, Integer year);
+
+    @EntityGraph(attributePaths = {"group", "group.grade", "subject", "period", "teacher"})
     List<TimetableEntry> findByGroupGradeAccountIdOrderByPeriodStartTimeAsc(Long accountId);
+
+    @EntityGraph(attributePaths = {"group", "subject", "period", "teacher", "teacher.profile"})
+    List<TimetableEntry> findByGroupIdAndYearOrderByPeriodStartTimeAsc(Long groupId, Integer year);
 
     @EntityGraph(attributePaths = {"group", "subject", "period", "teacher", "teacher.profile"})
     List<TimetableEntry> findByGroupIdOrderByPeriodStartTimeAsc(Long groupId);
@@ -33,5 +39,5 @@ public interface TimetableEntryRepository extends JpaRepository<TimetableEntry, 
 
     long countByGroupGradeAccountId(Long accountId);
 
-    boolean existsByTeacherIdAndDayOfWeekAndPeriodIdAndGroupIdNot(Long teacherId, String dayOfWeek, Long periodId, Long groupId);
+    boolean existsByTeacherIdAndYearAndDayOfWeekAndPeriodIdAndGroupIdNot(Long teacherId, Integer year, String dayOfWeek, Long periodId, Long groupId);
 }

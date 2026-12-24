@@ -58,17 +58,17 @@ public class ClassTimetableServiceImpl implements ClassTimetableService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<TimetableEntry> listForAccount(Long accountId) {
-        return timetableEntryRepository.findByGroupGradeAccountIdOrderByPeriodStartTimeAsc(accountId);
+    public List<TimetableEntry> listForAccount(Long accountId, Integer year) {
+        return timetableEntryRepository.findByGroupGradeAccountIdAndYearOrderByPeriodStartTimeAsc(accountId, year);
     }
 
     @Override
     @Transactional
-    public void replaceClassTimetable(Long classId, Long accountId, List<TimetableLessonRequest> lessons) {
+    public void replaceClassTimetable(Long classId, Long accountId, Integer year, List<TimetableLessonRequest> lessons) {
         Group group = groupRepository.findByIdAndGradeAccountId(classId, accountId)
                 .orElseThrow(() -> new ApiException("Class with id " + classId + " not found", HttpStatus.NOT_FOUND));
 
-        Map<String, TimetableEntry> existingBySlot = timetableEntryRepository.findByGroupIdOrderByPeriodStartTimeAsc(classId)
+        Map<String, TimetableEntry> existingBySlot = timetableEntryRepository.findByGroupIdAndYearOrderByPeriodStartTimeAsc(classId, year)
                 .stream()
                 .collect(Collectors.toMap(e -> slotKey(e.getDayOfWeek(), e.getPeriod().getId()), e -> e));
 
@@ -101,8 +101,8 @@ public class ClassTimetableServiceImpl implements ClassTimetableService {
             if (lesson.teacherId() != null) {
                 teacher = teacherRepository.findByIdAndProfileAccountId(lesson.teacherId(), accountId)
                         .orElseThrow(() -> new ApiException("Teacher with id " + lesson.teacherId() + " not found", HttpStatus.NOT_FOUND));
-                if (timetableEntryRepository.existsByTeacherIdAndDayOfWeekAndPeriodIdAndGroupIdNot(
-                        teacher.getId(), dayOfWeek, lesson.periodId(), classId)) {
+                if (timetableEntryRepository.existsByTeacherIdAndYearAndDayOfWeekAndPeriodIdAndGroupIdNot(
+                        teacher.getId(), year, dayOfWeek, lesson.periodId(), classId)) {
                     throw new ApiException("This teacher is already teaching another class at that time", HttpStatus.CONFLICT);
                 }
             }
@@ -113,6 +113,7 @@ public class ClassTimetableServiceImpl implements ClassTimetableService {
                 entry.setGroup(group);
             }
             entry.setPeriod(period);
+            entry.setYear(year);
             entry.setDayOfWeek(dayOfWeek);
             entry.setSubject(subject);
             entry.setTeacher(teacher);

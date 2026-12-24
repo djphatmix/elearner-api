@@ -29,16 +29,16 @@ public class TimetableController {
     }
 
     @GetMapping
-    public List<ClassTimetableEntryResponse> listTimetable(@RequestParam Long accountId) {
-        return classTimetableService.listForAccount(accountId).stream()
+    public List<ClassTimetableEntryResponse> listTimetable(@RequestParam Long accountId, @RequestParam Integer year) {
+        return classTimetableService.listForAccount(accountId, year).stream()
                 .map(TimetableMapper::toResponse)
                 .toList();
     }
 
     @PutMapping(value = "/classes/{classId}", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void replaceClassTimetable(@PathVariable Long classId, @RequestParam Long accountId,
+    public void replaceClassTimetable(@PathVariable Long classId, @RequestParam Long accountId, @RequestParam Integer year,
                                        @Valid @RequestBody List<TimetableLessonRequest> lessons) {
-        classTimetableService.replaceClassTimetable(classId, accountId, lessons);
+        classTimetableService.replaceClassTimetable(classId, accountId, year, lessons);
     }
 }

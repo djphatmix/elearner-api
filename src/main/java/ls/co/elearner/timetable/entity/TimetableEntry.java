@@ -43,6 +43,9 @@ public class TimetableEntry {
     @JoinColumn(name = "period_id", nullable = false)
     private Period period;
 
+    @Column(name = "year", nullable = false)
+    private Integer year;
+
     @Column(name = "day_of_week", nullable = false, length = 16)
     private String dayOfWeek;
 

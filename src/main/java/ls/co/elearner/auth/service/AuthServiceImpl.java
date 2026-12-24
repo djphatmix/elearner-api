@@ -6,11 +6,12 @@ import ls.co.elearner.auth.dto.LoginResponse;
 import ls.co.elearner.auth.dto.LoginResult;
 import ls.co.elearner.auth.security.AuthenticatedUser;
 import ls.co.elearner.auth.security.JwtTokenService;
+import ls.co.elearner.account.entity.Account;
+import ls.co.elearner.account.enums.AccountStatus;
+import ls.co.elearner.exception.ApiException;
 import ls.co.elearner.profile.entity.Profile;
 import ls.co.elearner.profile.service.ProfileService;
-import ls.co.elearner.account.enums.AccountStatus;
 import java.time.Instant;
-import ls.co.elearner.exception.ApiException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -33,7 +34,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public LoginResult login(LoginRequest request) {
         Profile profile = profileService.findByEmailAddress(request.emailAddress())
                 .orElseThrow(() -> new BadCredentialsException("Invalid email address or password"));
@@ -53,6 +54,7 @@ public class AuthServiceImpl implements AuthService {
         } else if (profile.getStatus() != AccountStatus.ACTIVE) {
             throw new BadCredentialsException("Profile is suspended");
         }
+        recordLogin(profile);
         return issueSession(profile, firstLogin);
     }
 
@@ -74,8 +76,14 @@ public class AuthServiceImpl implements AuthService {
         return issueSession(profile, false);
     }
 
+    private void recordLogin(Profile profile) {
+        profile.setLastLogin(Instant.now());
+        profileService.saveProfile(profile);
+    }
+
     private LoginResult issueSession(Profile profile, boolean mustChangePassword) {
-        Long accountId = profile.getAccount() == null ? null : profile.getAccount().getId();
+        Account account = profile.getAccount();
+        Long accountId = account == null ? null : account.getId();
         AuthenticatedUser user = new AuthenticatedUser(
                 profile.getId(), accountId, profile.getEmailAddress(), profile.getRole());
         String token = jwtTokenService.issue(user, mustChangePassword);
