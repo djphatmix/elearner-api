@@ -1,6 +1,7 @@
 package ls.co.elearner.teacher.service;
 
 import ls.co.elearner.account.entity.Account;
+import ls.co.elearner.assessment.service.AssessmentService;
 import ls.co.elearner.auth.security.AuthenticatedUser;
 import ls.co.elearner.grade.entity.Group;
 import ls.co.elearner.profile.enums.Role;
@@ -68,6 +69,9 @@ class TeacherServiceImplTest {
 
     @Mock
     private TimetableEntryRepository timetableEntryRepository;
+
+    @Mock
+    private AssessmentService assessmentService;
 
     @InjectMocks
     private TeacherServiceImpl teacherService;

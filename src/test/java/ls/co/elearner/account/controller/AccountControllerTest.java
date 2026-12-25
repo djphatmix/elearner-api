@@ -44,7 +44,7 @@ class AccountControllerTest {
     @Test
     void createsAccountAndReturnsIt() throws Exception {
         when(accountService.createAccount(any())).thenReturn(new AccountDetailResponse(
-                "1", "Riverside Primary", AccountStatus.ACTIVE, null, null));
+                "1", "Riverside Primary", AccountStatus.ACTIVE, null, null, "00001"));
 
         mockMvc.perform(post("/api/accounts").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
                 .andExpect(status().isCreated())

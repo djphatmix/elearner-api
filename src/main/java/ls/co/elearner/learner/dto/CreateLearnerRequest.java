@@ -16,6 +16,8 @@ public record CreateLearnerRequest(
         @Size(max = 40) String contactNumber,
         Gender gender,
         LocalDate dateOfBirth,
-        Long groupId
+        Long groupId,
+        Boolean generateStudentNumber,
+        @Size(max = 13) String studentNumber
 ) {
 }

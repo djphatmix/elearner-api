@@ -26,6 +26,12 @@ public class Account extends AuditableEntity {
     @Column(length = 50)
     private String registrationNumber;
 
+    @Column(name = "school_code", length = 10)
+    private String schoolCode;
+
+    @Column(name = "student_number_counter", nullable = false)
+    private int studentNumberCounter;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private AccountType accountType;

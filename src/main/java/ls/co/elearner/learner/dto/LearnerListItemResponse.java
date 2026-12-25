@@ -20,6 +20,7 @@ public record LearnerListItemResponse(
         Long gradeId,
         String gradeName,
         Instant creationDate,
-        String createdBy
+        String createdBy,
+        String studentNumber
 ) {
 }

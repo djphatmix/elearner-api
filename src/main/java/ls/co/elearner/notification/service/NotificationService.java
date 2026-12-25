@@ -2,6 +2,7 @@ package ls.co.elearner.notification.service;
 
 import ls.co.elearner.auth.security.AuthenticatedUser;
 import ls.co.elearner.exception.ApiException;
+import ls.co.elearner.grade.entity.Group;
 import ls.co.elearner.grade.repository.GradeRepository;
 import ls.co.elearner.notification.dto.AdminNoticeRequest;
 import ls.co.elearner.notification.dto.NotificationResponse;
@@ -76,14 +77,63 @@ public class NotificationService {
         notificationRepository.markAllReadForRecipient(caller.profileId(), Instant.now());
     }
 
-    /** Notifies every teacher of a class, including the author, when a class notice is posted. */
+    /** Creates one class notice row per teacher of the group, including the author. Returns the shared reference. */
     @Transactional
-    public void notifyClassNotice(Long authorProfileId, Long groupId, Long announcementId, String title, String body) {
-        Profile author = profileRepository.findById(authorProfileId).orElse(null);
-        Set<Long> recipients = timetableEntryRepository.findByGroupIdOrderByPeriodStartTimeAsc(groupId).stream()
+    public long createClassNotice(Long authorProfileId, Group group, String title, String body) {
+        Profile author = profileRepository.findById(authorProfileId)
+                .orElseThrow(() -> new ApiException("Author profile not found", HttpStatus.NOT_FOUND));
+        Set<Long> recipients = timetableEntryRepository.findByGroupIdOrderByPeriodStartTimeAsc(group.getId()).stream()
+                .filter(entry -> entry.getTeacher() != null && entry.getTeacher().getProfile() != null)
                 .map(entry -> entry.getTeacher().getProfile().getId())
                 .collect(Collectors.toCollection(LinkedHashSet::new));
-        saveFor(recipients, author, Notification.Kind.NOTICE, Notification.Scope.CLASS, announcementId, title, body);
+        long reference = notificationRepository.nextClassNoticeReference();
+        saveFor(recipients, author, Notification.Kind.NOTICE, Notification.Scope.CLASS, group, reference, title, body);
+        return reference;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Notification> listClassNotices(Long recipientProfileId, Long groupId) {
+        return notificationRepository.findByRecipientIdAndKindAndScopeAndGroupIdOrderByCreatedAtDesc(
+                recipientProfileId, Notification.Kind.NOTICE, Notification.Scope.CLASS, groupId);
+    }
+
+    /** Updates every row of a class notice. Only the sender may edit. */
+    @Transactional
+    public List<Notification> updateClassNotice(Long callerProfileId, Long reference, String title, String body) {
+        List<Notification> rows = classNoticeRows(reference);
+        assertSender(rows, callerProfileId, "Only the author can edit this announcement");
+        Instant now = Instant.now();
+        rows.forEach(n -> {
+            n.setTitle(title);
+            n.setBody(body);
+            n.setUpdatedAt(now);
+        });
+        return rows;
+    }
+
+    /** Deletes every row of a class notice. Only the sender may delete. */
+    @Transactional
+    public void deleteClassNotice(Long callerProfileId, Long reference) {
+        List<Notification> rows = classNoticeRows(reference);
+        assertSender(rows, callerProfileId, "Only the author can delete this announcement");
+        notificationRepository.deleteAll(rows);
+    }
+
+    private List<Notification> classNoticeRows(Long reference) {
+        List<Notification> rows = notificationRepository.findByKindAndScopeAndReferenceId(
+                Notification.Kind.NOTICE, Notification.Scope.CLASS, reference);
+        if (rows.isEmpty()) {
+            throw new ApiException("Announcement not found", HttpStatus.NOT_FOUND);
+        }
+        return rows;
+    }
+
+    private static void assertSender(List<Notification> rows, Long callerProfileId, String message) {
+        boolean isAuthor = rows.stream()
+                .anyMatch(n -> n.getSender() != null && n.getSender().getId().equals(callerProfileId));
+        if (!isAuthor) {
+            throw new ApiException(message, HttpStatus.FORBIDDEN);
+        }
     }
 
     /** Admin sends a notice to every teacher of a grade, or to all teachers in the school. */
@@ -113,11 +163,11 @@ public class NotificationService {
         } else {
             throw new ApiException("Scope must be GRADE or SCHOOL", HttpStatus.BAD_REQUEST);
         }
-        saveFor(recipients, sender, Notification.Kind.NOTICE, scope, null, request.title().trim(), request.body().trim());
+        saveFor(recipients, sender, Notification.Kind.NOTICE, scope, null, null, request.title().trim(), request.body().trim());
     }
 
     private void saveFor(Set<Long> recipientIds, Profile sender, Notification.Kind kind, Notification.Scope scope,
-                         Long referenceId, String title, String body) {
+                         Group group, Long referenceId, String title, String body) {
         if (recipientIds.isEmpty()) {
             return;
         }
@@ -131,6 +181,7 @@ public class NotificationService {
                     n.setTitle(title);
                     n.setBody(body);
                     n.setReferenceId(referenceId);
+                    n.setGroup(group);
                     return n;
                 })
                 .toList();

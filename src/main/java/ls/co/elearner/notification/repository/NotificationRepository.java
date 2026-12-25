@@ -20,6 +20,16 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     @EntityGraph(attributePaths = "sender")
     Page<Notification> findByRecipientIdAndKindOrderByCreatedAtDesc(Long recipientId, Notification.Kind kind, Pageable pageable);
 
+    @EntityGraph(attributePaths = {"sender", "group"})
+    List<Notification> findByRecipientIdAndKindAndScopeAndGroupIdOrderByCreatedAtDesc(
+            Long recipientId, Notification.Kind kind, Notification.Scope scope, Long groupId);
+
+    @EntityGraph(attributePaths = {"sender", "group"})
+    List<Notification> findByKindAndScopeAndReferenceId(Notification.Kind kind, Notification.Scope scope, Long referenceId);
+
+    @Query(value = "SELECT nextval('class_notice_seq')", nativeQuery = true)
+    long nextClassNoticeReference();
+
     long countByRecipientIdAndReadAtIsNull(Long recipientId);
 
     @EntityGraph(attributePaths = "sender")

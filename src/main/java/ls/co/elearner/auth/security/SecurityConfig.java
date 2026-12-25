@@ -87,6 +87,9 @@ public class SecurityConfig {
                         // Teachers save AI-assisted academic reports; the service limits them to their own classes.
                         .requestMatchers(HttpMethod.POST, "/api/learners/*/reports")
                                 .hasAnyRole("ADMIN", "TEACHER")
+                        // Teachers may flag learners in their own classes; the service limits them to those learners.
+                        .requestMatchers(HttpMethod.PUT, "/api/learners/*")
+                                .hasAnyRole("ADMIN", "TEACHER")
                         .requestMatchers(HttpMethod.PUT, "/api/feedback/**")
                                 .hasAnyRole("ADMIN", "TEACHER")
                         .requestMatchers(HttpMethod.DELETE, "/api/feedback/**")

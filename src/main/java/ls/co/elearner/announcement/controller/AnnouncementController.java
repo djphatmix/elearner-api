@@ -26,12 +26,6 @@ public class AnnouncementController {
         return announcementService.listForClass(profileId, AuthContext.get(), groupId);
     }
 
-    @GetMapping("/recent")
-    public List<AnnouncementResponse> recent(@PathVariable Long profileId,
-                                             @RequestParam(defaultValue = "7") int days) {
-        return announcementService.listRecent(profileId, AuthContext.get(), days);
-    }
-
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public AnnouncementResponse create(@PathVariable Long profileId,

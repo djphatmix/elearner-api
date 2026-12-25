@@ -6,6 +6,7 @@ import ls.co.elearner.subject.entity.Subject;
 import ls.co.elearner.subject.dto.SubjectTopicUsage;
 import ls.co.elearner.subject.dto.SubjectTopicsResponse;
 import ls.co.elearner.teacher.dto.CreateTeacherRequest;
+import ls.co.elearner.teacher.dto.SlowLearnerFlagResponse;
 import ls.co.elearner.teacher.dto.TeacherClassAssignmentRequest;
 import ls.co.elearner.teacher.dto.TeacherQualificationDto;
 import ls.co.elearner.teacher.dto.TeacherSpecialityDto;
@@ -52,6 +53,8 @@ public interface TeacherService {
     List<TeacherClassAssignment> getOwnClassAssignments(Long profileId, AuthenticatedUser caller);
 
     List<TimetableEntry> getOwnTimetable(Long profileId, AuthenticatedUser caller);
+
+    List<SlowLearnerFlagResponse> getOwnSlowLearnerFlags(Long profileId, AuthenticatedUser caller);
 
     Teacher getTeacherByProfile(Long profileId, AuthenticatedUser caller);
 

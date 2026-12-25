@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import ls.co.elearner.grade.entity.Group;
 import ls.co.elearner.profile.entity.Profile;
 
 import java.time.Instant;
@@ -48,8 +49,15 @@ public class Notification {
     @Column(name = "reference_id")
     private Long referenceId;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "group_id")
+    private Group group;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
+
+    @Column(name = "updated_at")
+    private Instant updatedAt;
 
     @Column(name = "read_at")
     private Instant readAt;

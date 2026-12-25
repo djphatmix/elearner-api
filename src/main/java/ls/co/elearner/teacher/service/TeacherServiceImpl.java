@@ -2,12 +2,17 @@ package ls.co.elearner.teacher.service;
 
 import ls.co.elearner.account.entity.Account;
 import ls.co.elearner.account.service.AccountService;
+import ls.co.elearner.assessment.dto.PerformanceResponse;
+import ls.co.elearner.assessment.dto.PerformanceResponse.PerformanceRowDto;
+import ls.co.elearner.assessment.service.AssessmentService;
 import ls.co.elearner.auth.security.AuthenticatedUser;
 import ls.co.elearner.exception.ApiException;
 import ls.co.elearner.grade.entity.Grade;
 import ls.co.elearner.grade.entity.Group;
 import ls.co.elearner.grade.repository.GradeRepository;
 import ls.co.elearner.grade.repository.GroupRepository;
+import ls.co.elearner.learner.entity.LearnerSlowFlag;
+import ls.co.elearner.learner.repository.LearnerSlowFlagRepository;
 import ls.co.elearner.profile.entity.Profile;
 import ls.co.elearner.profile.enums.Role;
 import ls.co.elearner.profile.mapper.ProfileMapper;
@@ -33,6 +38,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -54,8 +63,10 @@ public class TeacherServiceImpl implements TeacherService {
     private final SubjectService subjectService;
     private final TeacherClassAssignmentRepository teacherClassAssignmentRepository;
     private final TimetableEntryRepository timetableEntryRepository;
+    private final LearnerSlowFlagRepository learnerSlowFlagRepository;
     private final ActivityService activityService;
     private final ActivityActor activityActor;
+    private final AssessmentService assessmentService;
 
     public TeacherServiceImpl(TeacherRepository teacherRepository,
                               ProfileService profileService,
@@ -66,8 +77,12 @@ public class TeacherServiceImpl implements TeacherService {
                               SubjectService subjectService,
                               TeacherClassAssignmentRepository teacherClassAssignmentRepository,
                               TimetableEntryRepository timetableEntryRepository,
+                              LearnerSlowFlagRepository learnerSlowFlagRepository,
                               ActivityService activityService,
-                              ActivityActor activityActor) {
+                              ActivityActor activityActor,
+                              AssessmentService assessmentService) {
+        this.assessmentService = assessmentService;
+        this.learnerSlowFlagRepository = learnerSlowFlagRepository;
         this.activityService = activityService;
         this.activityActor = activityActor;
         this.timetableEntryRepository = timetableEntryRepository;
@@ -235,6 +250,58 @@ public class TeacherServiceImpl implements TeacherService {
     public List<TimetableEntry> getOwnTimetable(Long profileId, AuthenticatedUser caller) {
         Teacher teacher = requireAccessibleTeacher(profileId, caller);
         return timetableEntryRepository.findByTeacherProfileIdOrderByPeriodStartTimeAsc(teacher.getProfile().getId());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<SlowLearnerFlagResponse> getOwnSlowLearnerFlags(Long profileId, AuthenticatedUser caller) {
+        Teacher teacher = requireAccessibleTeacher(profileId, caller);
+        List<LearnerSlowFlag> flags = learnerSlowFlagRepository.findByTeacherIdAndLearnerGroupIdIn(
+                teacher.getId(),
+                timetableEntryRepository.findByTeacherProfileIdOrderByPeriodStartTimeAsc(teacher.getProfile().getId())
+                        .stream()
+                        .map(lesson -> lesson.getGroup().getId())
+                        .distinct()
+                        .toList());
+        if (flags.isEmpty()) {
+            return List.of();
+        }
+
+        Map<String, PerformanceResponse> performanceByPair = new HashMap<>();
+        List<SlowLearnerFlagResponse> rows = new ArrayList<>();
+        for (LearnerSlowFlag flag : flags) {
+            Long groupId = flag.getLearner().getGroup().getId();
+            Long subjectId = flag.getSubject().getId();
+            PerformanceResponse performance = performanceByPair.computeIfAbsent(
+                    groupId + ":" + subjectId,
+                    key -> assessmentService.getPerformance(teacher.getProfile().getId(), groupId, subjectId, caller));
+            BigDecimal classAverage = performance.classAverage() != null ? performance.classAverage().average() : null;
+            Long learnerId = flag.getLearner().getId();
+            BigDecimal learnerAverage = null;
+            String firstName = null;
+            String lastName = null;
+            for (PerformanceRowDto row : performance.learners()) {
+                if (learnerId.equals(row.learnerId())) {
+                    learnerAverage = row.average();
+                    firstName = row.firstName();
+                    lastName = row.lastName();
+                    break;
+                }
+            }
+            rows.add(new SlowLearnerFlagResponse(
+                    learnerId,
+                    firstName,
+                    lastName,
+                    flag.getLearner().getGroup().getName(),
+                    subjectId,
+                    flag.getSubject().getName(),
+                    learnerAverage,
+                    classAverage));
+        }
+        rows.sort(Comparator.comparing(SlowLearnerFlagResponse::lastName, String.CASE_INSENSITIVE_ORDER)
+                .thenComparing(SlowLearnerFlagResponse::firstName, String.CASE_INSENSITIVE_ORDER)
+                .thenComparing(SlowLearnerFlagResponse::subjectName, String.CASE_INSENSITIVE_ORDER));
+        return rows;
     }
 
     @Override

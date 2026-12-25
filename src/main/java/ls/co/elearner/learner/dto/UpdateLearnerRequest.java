@@ -13,6 +13,9 @@ public record UpdateLearnerRequest(
         Gender gender,
         LocalDate dateOfBirth,
         Long groupId,
+        Boolean slowLearner,
+        Long subjectId,
+        @Size(max = 13) String studentNumber,
         @Size(max = 120) String performedBy
 ) {
 }

@@ -44,7 +44,12 @@ public class AccountController {
         if (caller.role() != Role.SUPER_ADMIN && !id.equals(caller.accountId())) {
             throw new ApiException("You can only view your own account", HttpStatus.FORBIDDEN);
         }
-        return accountService.getAccountDetails(id);
+        AccountDetailResponse details = accountService.getAccountDetails(id);
+        if (caller.role() == Role.SUPER_ADMIN || caller.role() == Role.ADMIN) {
+            return details;
+        }
+        return new AccountDetailResponse(details.id(), details.name(), details.accountStatus(),
+                details.accountHolder(), details.school(), null);
     }
 
     @PutMapping("/{id}")

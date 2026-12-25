@@ -1,13 +1,12 @@
 package ls.co.elearner.announcement.service;
 
 import ls.co.elearner.announcement.dto.CreateAnnouncementRequest;
-import ls.co.elearner.announcement.entity.Announcement;
-import ls.co.elearner.announcement.repository.AnnouncementRepository;
+import ls.co.elearner.announcement.dto.UpdateAnnouncementRequest;
 import ls.co.elearner.auth.security.AuthenticatedUser;
 import ls.co.elearner.exception.ApiException;
+import ls.co.elearner.notification.service.NotificationService;
 import ls.co.elearner.profile.enums.Role;
 import ls.co.elearner.profile.repository.ProfileRepository;
-import ls.co.elearner.announcement.dto.UpdateAnnouncementRequest;
 import ls.co.elearner.teacher.service.TeacherService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,6 +20,9 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -29,16 +31,15 @@ import static org.mockito.Mockito.when;
 class AnnouncementServiceTest {
 
     private static final long TEACHER_ID = 18L;
-    private static final long OTHER_TEACHER_ID = 99L;
-
-    @Mock
-    private AnnouncementRepository announcementRepository;
 
     @Mock
     private TeacherService teacherService;
 
     @Mock
     private ProfileRepository profileRepository;
+
+    @Mock
+    private NotificationService notificationService;
 
     @InjectMocks
     private AnnouncementService service;
@@ -53,7 +54,7 @@ class AnnouncementServiceTest {
                 () -> service.create(TEACHER_ID, teacher, request));
 
         assertEquals(HttpStatus.BAD_REQUEST, ex.getHttpStatus());
-        verify(announcementRepository, never()).save(any());
+        verify(notificationService, never()).createClassNotice(anyLong(), any(), anyString(), anyString());
     }
 
     @Test
@@ -64,7 +65,7 @@ class AnnouncementServiceTest {
                 () -> service.create(TEACHER_ID, teacher, request));
 
         assertEquals(HttpStatus.BAD_REQUEST, ex.getHttpStatus());
-        verify(announcementRepository, never()).save(any());
+        verify(notificationService, never()).createClassNotice(anyLong(), any(), anyString(), anyString());
     }
 
     @Test
@@ -76,51 +77,40 @@ class AnnouncementServiceTest {
                 () -> service.create(TEACHER_ID, teacher, request));
 
         assertEquals(HttpStatus.FORBIDDEN, ex.getHttpStatus());
-        verify(announcementRepository, never()).save(any());
-    }
-
-    @Test
-    void updateRejectsNonAuthorWithoutSaving() {
-        Announcement announcement = new Announcement();
-        ls.co.elearner.profile.entity.Profile author = new ls.co.elearner.profile.entity.Profile();
-        author.setId(OTHER_TEACHER_ID);
-        announcement.setAuthor(author);
-        when(announcementRepository.findById(5L)).thenReturn(java.util.Optional.of(announcement));
-
-        ApiException ex = assertThrows(ApiException.class,
-                () -> service.update(TEACHER_ID, 5L, new UpdateAnnouncementRequest("Title", "Body")));
-
-        assertEquals(HttpStatus.FORBIDDEN, ex.getHttpStatus());
-        verify(announcementRepository, never()).save(any());
+        verify(notificationService, never()).createClassNotice(anyLong(), any(), anyString(), anyString());
     }
 
     @Test
     void updateRejectsBlankBodyWithoutSaving() {
-        Announcement announcement = new Announcement();
-        ls.co.elearner.profile.entity.Profile author = new ls.co.elearner.profile.entity.Profile();
-        author.setId(TEACHER_ID);
-        announcement.setAuthor(author);
-        when(announcementRepository.findById(5L)).thenReturn(java.util.Optional.of(announcement));
+        UpdateAnnouncementRequest request = new UpdateAnnouncementRequest("Title", " ");
 
         ApiException ex = assertThrows(ApiException.class,
-                () -> service.update(TEACHER_ID, 5L, new UpdateAnnouncementRequest("Title", " ")));
+                () -> service.update(TEACHER_ID, 5L, request));
 
         assertEquals(HttpStatus.BAD_REQUEST, ex.getHttpStatus());
-        verify(announcementRepository, never()).save(any());
+        verify(notificationService, never()).updateClassNotice(anyLong(), anyLong(), anyString(), anyString());
     }
 
     @Test
-    void deleteRejectsNonAuthor() {
-        Announcement announcement = new Announcement();
-        ls.co.elearner.profile.entity.Profile author = new ls.co.elearner.profile.entity.Profile();
-        author.setId(OTHER_TEACHER_ID);
-        announcement.setAuthor(author);
-        when(announcementRepository.findById(5L)).thenReturn(java.util.Optional.of(announcement));
+    void updatePropagatesSenderCheckFromNotificationService() {
+        UpdateAnnouncementRequest request = new UpdateAnnouncementRequest("Title", "Body");
+        when(notificationService.updateClassNotice(TEACHER_ID, 5L, "Title", "Body"))
+                .thenThrow(new ApiException("Only the sender can edit this announcement", HttpStatus.FORBIDDEN));
+
+        ApiException ex = assertThrows(ApiException.class,
+                () -> service.update(TEACHER_ID, 5L, request));
+
+        assertEquals(HttpStatus.FORBIDDEN, ex.getHttpStatus());
+    }
+
+    @Test
+    void deletePropagatesSenderCheckFromNotificationService() {
+        doThrow(new ApiException("Only the sender can delete this announcement", HttpStatus.FORBIDDEN))
+                .when(notificationService).deleteClassNotice(TEACHER_ID, 5L);
 
         ApiException ex = assertThrows(ApiException.class,
                 () -> service.delete(TEACHER_ID, 5L));
 
         assertEquals(HttpStatus.FORBIDDEN, ex.getHttpStatus());
-        verify(announcementRepository, never()).delete(any());
     }
 }

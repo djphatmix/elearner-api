@@ -35,6 +35,9 @@ public class Learner extends AuditableEntity {
     @Column
     private LocalDate dateOfBirth;
 
+    @Column(name = "student_number", length = 13)
+    private String studentNumber;
+
     @Column(columnDefinition = "TEXT")
     private String photo;
 

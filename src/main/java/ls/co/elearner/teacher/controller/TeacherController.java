@@ -15,6 +15,7 @@ import ls.co.elearner.teacher.dto.TeacherListItemResponse;
 import ls.co.elearner.teacher.dto.TeacherQualificationDto;
 import ls.co.elearner.teacher.dto.TeacherResponse;
 import ls.co.elearner.teacher.dto.TeacherSpecialityDto;
+import ls.co.elearner.teacher.dto.SlowLearnerFlagResponse;
 import ls.co.elearner.teacher.dto.TeacherSpecialitiesResponse;
 import ls.co.elearner.teacher.dto.TimetableEntryResponse;
 import ls.co.elearner.teacher.dto.UpdatePersonalDetailsRequest;
@@ -110,6 +111,11 @@ public class TeacherController {
         return teacherService.getOwnTimetable(profileId, caller).stream()
                 .map(TeacherMapper::toTimetableEntryResponse)
                 .toList();
+    }
+
+    @GetMapping("/{profileId}/slow-learner-flags")
+    public List<SlowLearnerFlagResponse> getOwnSlowLearnerFlags(@PathVariable Long profileId) {
+        return teacherService.getOwnSlowLearnerFlags(profileId, AuthContext.get());
     }
 
     @GetMapping("/{id}/class-assignments")

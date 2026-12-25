@@ -7,6 +7,7 @@ public record AccountDetailResponse(
         String name,
         AccountStatus accountStatus,
         AccountHolderResponse accountHolder,
-        SchoolDetailsResponse school
+        SchoolDetailsResponse school,
+        String schoolCode
 ) {
 }

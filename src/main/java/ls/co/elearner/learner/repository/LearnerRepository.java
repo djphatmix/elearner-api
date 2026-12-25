@@ -20,6 +20,8 @@ public interface LearnerRepository extends JpaRepository<Learner, Long> {
     @EntityGraph(attributePaths = {"profile", "profile.account", "group", "group.grade"})
     Optional<Learner> findById(Long id);
 
+    boolean existsByStudentNumber(String studentNumber);
+
     @EntityGraph(attributePaths = {"profile", "profile.account", "group", "group.grade"})
     Page<Learner> findByProfileAccountId(Long accountId, Pageable pageable);
 

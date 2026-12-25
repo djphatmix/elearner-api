@@ -49,7 +49,8 @@ public final class AccountMapper {
                 account.getName(),
                 account.getAccountStatus(),
                 holder,
-                school
+                school,
+                account.getSchoolCode()
         );
     }
 

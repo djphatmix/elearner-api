@@ -1,6 +1,7 @@
 package ls.co.elearner.learner.service;
 
 import ls.co.elearner.account.entity.Account;
+import ls.co.elearner.account.repository.AccountRepository;
 
 import static ls.co.elearner.util.UpdateUtils.setIfPresent;
 
@@ -15,12 +16,21 @@ import ls.co.elearner.learner.dto.CreateLearnerRequest;
 import ls.co.elearner.learner.dto.UpdateLearnerRequest;
 import ls.co.elearner.learner.entity.Learner;
 import ls.co.elearner.learner.entity.LearnerGroupAllocation;
+import ls.co.elearner.learner.entity.LearnerSlowFlag;
 import ls.co.elearner.learner.mapper.LearnerMapper;
 import ls.co.elearner.learner.repository.LearnerGroupAllocationRepository;
 import ls.co.elearner.learner.repository.LearnerRepository;
+import ls.co.elearner.learner.repository.LearnerSlowFlagRepository;
+import ls.co.elearner.auth.security.AuthContext;
+import ls.co.elearner.auth.security.AuthenticatedUser;
+import ls.co.elearner.profile.enums.Role;
+import ls.co.elearner.teacher.entity.Teacher;
+import ls.co.elearner.teacher.repository.TeacherRepository;
 import ls.co.elearner.profile.entity.Profile;
 import ls.co.elearner.profile.mapper.ProfileMapper;
 import ls.co.elearner.profile.service.ProfileService;
+import ls.co.elearner.subject.entity.Subject;
+import ls.co.elearner.subject.repository.SubjectRepository;
 import ls.co.elearner.timetable.dto.MyTimetableEntryResponse;
 import ls.co.elearner.timetable.repository.TimetableEntryRepository;
 import org.springframework.data.domain.Page;
@@ -30,11 +40,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 @Service
 public class LearnerServiceImpl implements LearnerService {
@@ -47,6 +60,10 @@ public class LearnerServiceImpl implements LearnerService {
     private final ActivityService activityService;
     private final ActivityActor activityActor;
     private final TimetableEntryRepository timetableEntryRepository;
+    private final TeacherRepository teacherRepository;
+    private final LearnerSlowFlagRepository learnerSlowFlagRepository;
+    private final SubjectRepository subjectRepository;
+    private final AccountRepository accountRepository;
 
     public LearnerServiceImpl(LearnerRepository learnerRepository,
                               LearnerGroupAllocationRepository learnerGroupAllocationRepository,
@@ -55,7 +72,11 @@ public class LearnerServiceImpl implements LearnerService {
                               GradeService gradeService,
                               ActivityService activityService,
                               ActivityActor activityActor,
-                              TimetableEntryRepository timetableEntryRepository) {
+                              TimetableEntryRepository timetableEntryRepository,
+                              TeacherRepository teacherRepository,
+                              LearnerSlowFlagRepository learnerSlowFlagRepository,
+                              SubjectRepository subjectRepository,
+                              AccountRepository accountRepository) {
         this.learnerRepository = learnerRepository;
         this.learnerGroupAllocationRepository = learnerGroupAllocationRepository;
         this.profileService = profileService;
@@ -64,6 +85,10 @@ public class LearnerServiceImpl implements LearnerService {
         this.activityService = activityService;
         this.activityActor = activityActor;
         this.timetableEntryRepository = timetableEntryRepository;
+        this.teacherRepository = teacherRepository;
+        this.learnerSlowFlagRepository = learnerSlowFlagRepository;
+        this.subjectRepository = subjectRepository;
+        this.accountRepository = accountRepository;
     }
 
     @Override
@@ -101,7 +126,67 @@ public class LearnerServiceImpl implements LearnerService {
         Profile profile = ProfileMapper.toProfile(createLearnerRequest, account);
         Group group = resolveGroup(createLearnerRequest.groupId(), account.getId());
         Learner learner = LearnerMapper.toLearner(createLearnerRequest, profile, group);
+        learner.setStudentNumber(resolveStudentNumber(createLearnerRequest, account.getId()));
         learnerRepository.save(learner);
+    }
+
+    private String resolveStudentNumber(CreateLearnerRequest request, Long accountId) {
+        if (Boolean.TRUE.equals(request.generateStudentNumber())) {
+            return generateStudentNumber(accountId);
+        }
+        String manual = blankToNull(request.studentNumber());
+        if (manual != null && learnerRepository.existsByStudentNumber(manual)) {
+            throw new IllegalArgumentException("Student number " + manual + " is already in use");
+        }
+        return manual;
+    }
+
+    private String generateStudentNumber(Long accountId) {
+        Account account = accountRepository.findByIdForUpdate(accountId)
+                .orElseThrow(() -> new IllegalArgumentException("Account not found"));
+        if (account.getSchoolCode() == null) {
+            account.setSchoolCode(resolveUniqueSchoolCode(account.getName()));
+        }
+        int next = account.getStudentNumberCounter() + 1;
+        if (next > 99) {
+            throw new IllegalArgumentException("Student number sequence exhausted for this school");
+        }
+        account.setStudentNumberCounter(next);
+        int year = LocalDate.now().getYear();
+        return year + account.getSchoolCode() + String.format("%02d", next);
+    }
+
+    private String resolveUniqueSchoolCode(String schoolName) {
+        String base = schoolNameCode(schoolName);
+        String candidate = base;
+        int suffix = 0;
+        while (accountRepository.existsBySchoolCode(candidate)) {
+            suffix++;
+            candidate = base + suffix;
+        }
+        return candidate;
+    }
+
+    static String schoolNameCode(String schoolName) {
+        StringBuilder consonants = new StringBuilder();
+        StringBuilder vowels = new StringBuilder();
+        for (char c : schoolName.toUpperCase(Locale.ROOT).toCharArray()) {
+            if (c < 'A' || c > 'Z') {
+                continue;
+            }
+            if ("AEIOU".indexOf(c) >= 0) {
+                vowels.append(c);
+            } else {
+                consonants.append(c);
+            }
+        }
+        String letters = consonants.append(vowels).toString();
+        StringBuilder code = new StringBuilder(letters.substring(0, Math.min(3, letters.length())));
+        int digit = 1;
+        while (code.length() < 3) {
+            code.append(digit++);
+        }
+        return code.toString();
     }
 
     @Override
@@ -131,6 +216,18 @@ public class LearnerServiceImpl implements LearnerService {
         Learner learner = getLearner(learnerId);
         Profile profile = learner.getProfile();
 
+        if (AuthContext.get() != null && AuthContext.get().role() == Role.TEACHER) {
+            if (updateLearnerRequest.slowLearner() != null) {
+                if (updateLearnerRequest.subjectId() == null) {
+                    throw new ApiException("A subject is required to update the slow learner flag", HttpStatus.FORBIDDEN);
+                }
+                applySlowLearnerFlag(learner, updateLearnerRequest.slowLearner(), updateLearnerRequest.subjectId());
+            }
+            applyTeacherPersonalDetails(learner, updateLearnerRequest);
+            learnerRepository.save(learner);
+            return;
+        }
+
         setIfPresent(updateLearnerRequest.firstName(), profile::setFirstName);
         setIfPresent(updateLearnerRequest.lastName(), profile::setLastName);
         setIfPresent(updateLearnerRequest.emailAddress(), emailAddress -> {
@@ -143,12 +240,79 @@ public class LearnerServiceImpl implements LearnerService {
         setIfPresent(updateLearnerRequest.contactNumber(), profile::setContactNumber);
         setIfPresent(updateLearnerRequest.gender(), learner::setGender);
         setIfPresent(updateLearnerRequest.dateOfBirth(), learner::setDateOfBirth);
+        if (updateLearnerRequest.studentNumber() != null
+                && !updateLearnerRequest.studentNumber().equals(learner.getStudentNumber())) {
+            if (learnerRepository.existsByStudentNumber(updateLearnerRequest.studentNumber())) {
+                throw new ApiException("Student number already exists", HttpStatus.CONFLICT);
+            }
+            learner.setStudentNumber(updateLearnerRequest.studentNumber());
+        }
         if (updateLearnerRequest.groupId() != null) {
             assignToGroup(learner, updateLearnerRequest.groupId(), profile.getAccount().getId(),
                     updateLearnerRequest.performedBy());
         }
 
         learnerRepository.save(learner);
+    }
+
+    private void applyTeacherPersonalDetails(Learner learner, UpdateLearnerRequest request) {
+        Profile profile = learner.getProfile();
+        boolean hasPersonalChanges = request.firstName() != null || request.lastName() != null
+                || request.emailAddress() != null || request.contactNumber() != null
+                || request.gender() != null || request.dateOfBirth() != null || request.groupId() != null;
+        if (!hasPersonalChanges) {
+            return;
+        }
+        Long teacherProfileId = AuthContext.get().profileId();
+        requireTeacherTeachesGroup(teacherProfileId, learner.getGroup() == null ? null : learner.getGroup().getId());
+        if (request.groupId() != null) {
+            requireTeacherTeachesGroup(teacherProfileId, request.groupId());
+        }
+
+        setIfPresent(request.firstName(), profile::setFirstName);
+        setIfPresent(request.lastName(), profile::setLastName);
+        setIfPresent(request.emailAddress(), emailAddress -> {
+            String normalisedEmailAddress = emailAddress.toLowerCase();
+            if (!normalisedEmailAddress.equals(profile.getEmailAddress())) {
+                profileService.checkIfEmailAddressAlreadyExists(normalisedEmailAddress);
+            }
+            profile.setEmailAddress(normalisedEmailAddress);
+        });
+        setIfPresent(request.contactNumber(), profile::setContactNumber);
+        setIfPresent(request.gender(), learner::setGender);
+        setIfPresent(request.dateOfBirth(), learner::setDateOfBirth);
+        if (request.groupId() != null) {
+            assignToGroup(learner, request.groupId(), profile.getAccount().getId(), request.performedBy());
+        }
+    }
+
+    private void requireTeacherTeachesGroup(Long profileId, Long groupId) {
+        if (groupId == null || !timetableEntryRepository.existsByTeacherProfileIdAndGroupId(profileId, groupId)) {
+            throw new ApiException("You can only edit learners in classes you teach", HttpStatus.FORBIDDEN);
+        }
+    }
+
+    private void applySlowLearnerFlag(Learner learner, boolean flagged, Long subjectId) {
+        AuthenticatedUser caller = AuthContext.get();
+        if (caller == null || caller.role() != Role.TEACHER) {
+            throw new ApiException("Only teachers can flag learners as slow learners", HttpStatus.FORBIDDEN);
+        }
+        Teacher teacher = teacherRepository.findByProfileId(caller.profileId())
+                .orElseThrow(() -> new ApiException("Teacher not found", HttpStatus.NOT_FOUND));
+        Long groupId = learner.getGroup() == null ? null : learner.getGroup().getId();
+        if (groupId == null || !timetableEntryRepository.existsByTeacherProfileIdAndGroupIdAndSubjectId(
+                caller.profileId(), groupId, subjectId)) {
+            throw new ApiException("You can only flag learners in subjects you teach in their class", HttpStatus.FORBIDDEN);
+        }
+        Optional<LearnerSlowFlag> existing = learnerSlowFlagRepository.findByLearnerIdAndTeacherIdAndSubjectId(
+                learner.getId(), teacher.getId(), subjectId);
+        if (flagged && existing.isEmpty()) {
+            Subject subject = subjectRepository.findById(subjectId)
+                    .orElseThrow(() -> new ApiException("Subject not found", HttpStatus.NOT_FOUND));
+            learnerSlowFlagRepository.save(new LearnerSlowFlag(learner, teacher, subject));
+        } else if (!flagged && existing.isPresent()) {
+            learnerSlowFlagRepository.delete(existing.get());
+        }
     }
 
     @Override

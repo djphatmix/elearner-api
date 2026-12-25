@@ -41,7 +41,8 @@ public final class LearnerMapper {
                 learner.getGroup() == null ? null : learner.getGroup().getGrade().getId(),
                 learner.getGroup() == null ? null : learner.getGroup().getGrade().getName(),
                 learner.getCreatedAt(),
-                learner.getCreatedBy()
+                learner.getCreatedBy(),
+                learner.getStudentNumber()
         );
     }
 
