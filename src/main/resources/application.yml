@@ -23,6 +23,9 @@ spring:
     # developer's local DB) adopt Flyway without re-running V1 against a schema that already has it.
     baseline-on-migrate: true
     baseline-version: 1
+    # Pin migrations to public. Without this, Heroku Postgres can fail with "no schema has been selected to create in".
+    default-schema: public
+    schemas: public
   ai:
     openai:
       # OpenAI key for the "AI Assist" feedback draft feature, quiz question writing, and embeddings. Set
