@@ -7,7 +7,6 @@ import ls.co.elearner.learner.repository.LearnerRepository;
 import ls.co.elearner.period.entity.PeriodType;
 import ls.co.elearner.period.repository.PeriodRepository;
 import ls.co.elearner.subject.repository.SubjectRepository;
-import ls.co.elearner.teacher.repository.TeacherClassAssignmentRepository;
 import ls.co.elearner.teacher.repository.TeacherRepository;
 import ls.co.elearner.timetable.repository.TimetableEntryRepository;
 import org.springframework.stereotype.Service;
@@ -23,7 +22,6 @@ public class DashboardServiceImpl implements DashboardService {
     private final LearnerRepository learnerRepository;
     private final PeriodRepository periodRepository;
     private final TimetableEntryRepository timetableEntryRepository;
-    private final TeacherClassAssignmentRepository teacherClassAssignmentRepository;
 
     public DashboardServiceImpl(GradeRepository gradeRepository,
                                 GroupRepository groupRepository,
@@ -31,8 +29,7 @@ public class DashboardServiceImpl implements DashboardService {
                                 TeacherRepository teacherRepository,
                                 LearnerRepository learnerRepository,
                                 PeriodRepository periodRepository,
-                                TimetableEntryRepository timetableEntryRepository,
-                                TeacherClassAssignmentRepository teacherClassAssignmentRepository) {
+                                TimetableEntryRepository timetableEntryRepository) {
         this.gradeRepository = gradeRepository;
         this.groupRepository = groupRepository;
         this.subjectRepository = subjectRepository;
@@ -40,7 +37,6 @@ public class DashboardServiceImpl implements DashboardService {
         this.learnerRepository = learnerRepository;
         this.periodRepository = periodRepository;
         this.timetableEntryRepository = timetableEntryRepository;
-        this.teacherClassAssignmentRepository = teacherClassAssignmentRepository;
     }
 
     @Override
@@ -56,7 +52,7 @@ public class DashboardServiceImpl implements DashboardService {
                 periodRepository.countByAccountIdAndPeriodType(accountId, PeriodType.LESSON),
                 groupRepository.countByGradeAccountId(accountId),
                 timetableEntryRepository.countByGroupGradeAccountId(accountId),
-                teacherClassAssignmentRepository.countByGroupGradeAccountId(accountId),
+                timetableEntryRepository.countDistinctTeachingAssignmentsByAccountId(accountId),
                 0
         );
     }

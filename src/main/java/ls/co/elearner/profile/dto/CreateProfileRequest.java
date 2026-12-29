@@ -4,6 +4,7 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import ls.co.elearner.profile.enums.IdentificationType;
 import ls.co.elearner.profile.enums.Role;
 
 import java.time.LocalDate;
@@ -27,6 +28,12 @@ public record CreateProfileRequest(
         @NotBlank(message = "Enter a valid email address") @Email(message = "Enter a valid email address") @Size(max = 120, message = "The email address is too long")
         String emailAddress,
 
-        LocalDate dateOfBirth
+        LocalDate dateOfBirth,
+
+        @NotNull(message = "The identification type is required")
+        IdentificationType identificationType,
+
+        @NotBlank(message = "The ID or passport number is required") @Size(max = 40, message = "The ID or passport number is too long")
+        String identificationNumber
 ) {
 }

@@ -1,6 +1,8 @@
 package ls.co.elearner.classnote.service;
 
+import ls.co.elearner.account.entity.Account;
 import ls.co.elearner.auth.security.AuthenticatedUser;
+import ls.co.elearner.grade.entity.Grade;
 import ls.co.elearner.classnote.dto.ClassNoteResponse;
 import ls.co.elearner.classnote.dto.CreateClassNoteRequest;
 import ls.co.elearner.classnote.dto.NoteAttachmentDto;
@@ -13,10 +15,12 @@ import ls.co.elearner.profile.entity.Profile;
 import ls.co.elearner.profile.enums.Role;
 import ls.co.elearner.profile.repository.ProfileRepository;
 import ls.co.elearner.subject.entity.Subject;
+import ls.co.elearner.storage.AwsS3Service;
 import ls.co.elearner.subject.repository.SubjectRepository;
 import ls.co.elearner.teacher.service.TeacherService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -30,7 +34,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -42,6 +50,7 @@ class ClassNoteServiceTest {
     private static final long OTHER_TEACHER_ID = 99L;
     private static final long GROUP_ID = 4L;
     private static final long SUBJECT_ID = 7L;
+    private static final long NOTE_ID = 1L;
 
     @Mock
     private ClassNoteRepository noteRepository;
@@ -54,6 +63,9 @@ class ClassNoteServiceTest {
 
     @Mock
     private SubjectRepository subjectRepository;
+
+    @Mock
+    private AwsS3Service s3Service;
 
     @InjectMocks
     private ClassNoteService service;
@@ -84,7 +96,7 @@ class ClassNoteServiceTest {
 
     @Test
     void createRejectsLinkAttachmentWithoutUrl() {
-        NoteAttachmentDto link = new NoteAttachmentDto("link", " ", null, null, null, null);
+        NoteAttachmentDto link = new NoteAttachmentDto("link", " ", null, null, null, null, null);
         CreateClassNoteRequest request = request("Title", "Body", null, link, false);
 
         ApiException ex = assertThrows(ApiException.class,
@@ -92,6 +104,92 @@ class ClassNoteServiceTest {
 
         assertEquals(HttpStatus.BAD_REQUEST, ex.getHttpStatus());
         verify(noteRepository, never()).save(any());
+    }
+
+    @Test
+    void createStoresUploadedS3KeyWithoutFileContent() {
+        stubLookups();
+        when(noteRepository.save(any(ClassNote.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(s3Service.presignedGetUrl(anyString())).thenReturn("https://s3.example/presigned");
+        String key = "sch123/life-orientation/grade-10/class-a/abc-worksheet.pdf";
+        NoteAttachmentDto file = new NoteAttachmentDto("file", null, "Worksheet 1.pdf", "application/pdf", 3L,
+                key, null);
+
+        ClassNoteResponse response = service.create(TEACHER_ID, teacher, request("Title", "Body", "Topic", file, false));
+
+        verify(s3Service, never()).presignedPutUrl(anyString(), anyString());
+        ArgumentCaptor<ClassNote> saved = ArgumentCaptor.forClass(ClassNote.class);
+        verify(noteRepository).save(saved.capture());
+        assertEquals(key, saved.getValue().getAttachmentKey());
+        assertNull(saved.getValue().getAttachmentData());
+        assertEquals("https://s3.example/presigned", response.attachment().dataUrl());
+    }
+
+    @Test
+    void createRejectsFileWithoutS3Key() {
+        NoteAttachmentDto file = new NoteAttachmentDto("file", null, "Worksheet.pdf", "application/pdf", 3L,
+                null, "data:application/pdf;base64,AQID");
+        CreateClassNoteRequest request = request("Title", "Body", null, file, false);
+
+        ApiException ex = assertThrows(ApiException.class,
+                () -> service.create(TEACHER_ID, teacher, request));
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getHttpStatus());
+        verify(noteRepository, never()).save(any());
+    }
+
+    @Test
+    void createRejectsKeyOutsideTeacherClassFolder() {
+        stubLookups();
+        NoteAttachmentDto file = new NoteAttachmentDto("file", null, "Worksheet.pdf", "application/pdf", 3L,
+                "other-school/maths/grade-1/class-z/abc-worksheet.pdf", null);
+        CreateClassNoteRequest request = request("Title", "Body", null, file, false);
+
+        ApiException ex = assertThrows(ApiException.class,
+                () -> service.create(TEACHER_ID, teacher, request));
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getHttpStatus());
+        verify(noteRepository, never()).save(any());
+    }
+
+    @Test
+    void legacyDataUrlAttachmentIsReturnedAsIsWithoutS3() {
+        ClassNote note = noteAuthoredBy(TEACHER_ID, null, null);
+        note.setId(NOTE_ID);
+        note.setAttachmentKind("file");
+        note.setAttachmentName("old.txt");
+        note.setAttachmentData("data:text/plain;base64,aGk=");
+        when(noteRepository.findByGroupIdOrderByCreatedAtDesc(GROUP_ID))
+                .thenReturn(List.of(note));
+
+        ClassNoteResponse response = service.list(TEACHER_ID, teacher, GROUP_ID).stream()
+                .filter(r -> r.id().equals(NOTE_ID)).findFirst().orElseThrow();
+
+        assertEquals("data:text/plain;base64,aGk=", response.attachment().dataUrl());
+        verify(s3Service, never()).presignedGetUrl(anyString());
+    }
+
+    @Test
+    void updateKeepsExistingS3KeyWithoutReuploading() {
+        ClassNote note = noteAuthoredBy(TEACHER_ID, null, null);
+        note.setAttachmentKind("file");
+        note.setAttachmentName("old.txt");
+        note.setAttachmentKey("sch123/life-orientation/grade-10/class-a/abc-old.txt");
+        when(noteRepository.findById(NOTE_ID)).thenReturn(Optional.of(note));
+        when(teacherService.requireTaughtGroup(TEACHER_ID, teacher, GROUP_ID, SUBJECT_ID)).thenReturn(note.getGroup());
+        Subject subject = new Subject();
+        subject.setId(SUBJECT_ID);
+        subject.setName("Life Orientation");
+        when(subjectRepository.findById(SUBJECT_ID)).thenReturn(Optional.of(subject));
+        when(noteRepository.save(any(ClassNote.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(s3Service.presignedGetUrl(anyString())).thenReturn("https://s3.example/presigned");
+        NoteAttachmentDto kept = new NoteAttachmentDto("file", null, "old.txt", "text/plain", 2L,
+                "sch123/life-orientation/grade-10/class-a/abc-old.txt", null);
+
+        service.update(TEACHER_ID, teacher, NOTE_ID, request("Title", "Body", "Topic", kept, false));
+
+        verify(s3Service, never()).presignedPutUrl(anyString(), anyString());
+        assertEquals("sch123/life-orientation/grade-10/class-a/abc-old.txt", note.getAttachmentKey());
     }
 
     @Test
@@ -178,8 +276,7 @@ class ClassNoteServiceTest {
     }
 
     private void stubLookups() {
-        Group group = new Group();
-        group.setId(GROUP_ID);
+        Group group = classGroup();
         Subject subject = new Subject();
         subject.setId(SUBJECT_ID);
         subject.setName("Life Orientation");
@@ -189,9 +286,21 @@ class ClassNoteServiceTest {
         when(profileRepository.findById(TEACHER_ID)).thenReturn(Optional.of(author));
     }
 
-    private ClassNote noteAuthoredBy(long authorId, String indexStatus, Instant indexStartedAt) {
+    private static Group classGroup() {
+        Account account = new Account();
+        account.setSchoolCode("SCH123");
+        Grade grade = new Grade();
+        grade.setName("Grade 10");
+        grade.setAccount(account);
         Group group = new Group();
         group.setId(GROUP_ID);
+        group.setName("Class A");
+        group.setGrade(grade);
+        return group;
+    }
+
+    private ClassNote noteAuthoredBy(long authorId, String indexStatus, Instant indexStartedAt) {
+        Group group = classGroup();
         Subject subject = new Subject();
         subject.setId(SUBJECT_ID);
         subject.setName("Life Orientation");
@@ -210,6 +319,9 @@ class ClassNoteServiceTest {
     private static Profile profile(long id) {
         Profile profile = new Profile();
         profile.setId(id);
+        Account account = new Account();
+        account.setSchoolCode("SCH123");
+        profile.setAccount(account);
         profile.setFirstName("Nana");
         profile.setLastName("Teacher");
         return profile;

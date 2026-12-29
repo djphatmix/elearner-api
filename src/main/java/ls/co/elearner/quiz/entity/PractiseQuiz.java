@@ -71,6 +71,10 @@ public class PractiseQuiz {
     @Column(name = "completed_at")
     private Instant completedAt;
 
+    /** Set the first time the learner opens the results of a completed attempt. Retakes are blocked after this. */
+    @Column(name = "results_viewed_at")
+    private Instant resultsViewedAt;
+
     @Column(name = "current_index", nullable = false)
     private int currentIndex;
 

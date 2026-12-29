@@ -7,13 +7,12 @@ import ls.co.elearner.subject.dto.SubjectTopicUsage;
 import ls.co.elearner.subject.dto.SubjectTopicsResponse;
 import ls.co.elearner.teacher.dto.CreateTeacherRequest;
 import ls.co.elearner.teacher.dto.SlowLearnerFlagResponse;
-import ls.co.elearner.teacher.dto.TeacherClassAssignmentRequest;
 import ls.co.elearner.teacher.dto.TeacherQualificationDto;
 import ls.co.elearner.teacher.dto.TeacherSpecialityDto;
 import ls.co.elearner.teacher.dto.UpdatePersonalDetailsRequest;
 import ls.co.elearner.teacher.dto.UpdateTeacherRequest;
 import ls.co.elearner.teacher.entity.Teacher;
-import ls.co.elearner.teacher.entity.TeacherClassAssignment;
+import ls.co.elearner.teacher.model.TeacherClass;
 import ls.co.elearner.teacher.entity.TeacherQualification;
 import ls.co.elearner.teacher.entity.TeacherSpeciality;
 import ls.co.elearner.timetable.entity.TimetableEntry;
@@ -48,9 +47,9 @@ public interface TeacherService {
 
     List<TeacherSpeciality> replaceSpecialities(Long teacherId, List<TeacherSpecialityDto> requests);
 
-    List<TeacherClassAssignment> getClassAssignments(Long teacherId);
+    List<TeacherClass> getOwnClassAssignments(Long profileId, AuthenticatedUser caller);
 
-    List<TeacherClassAssignment> getOwnClassAssignments(Long profileId, AuthenticatedUser caller);
+    List<TeacherClass> getClassesForTeacher(Long teacherId);
 
     List<TimetableEntry> getOwnTimetable(Long profileId, AuthenticatedUser caller);
 
@@ -66,9 +65,6 @@ public interface TeacherService {
 
     SubjectTopicUsage addClassSubjectTopic(Long profileId, AuthenticatedUser caller, Long groupId, Long subjectId,
                                            String name);
-
-    List<TeacherClassAssignment> replaceClassAssignments(Long teacherId,
-                                                         List<TeacherClassAssignmentRequest> requests);
 
     void deleteTeacher(Long teacherId);
 }

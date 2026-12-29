@@ -16,6 +16,14 @@ public record UpdateLearnerRequest(
         Boolean slowLearner,
         Long subjectId,
         @Size(max = 13) String studentNumber,
-        @Size(max = 120) String performedBy
+        @Size(max = 120) String performedBy,
+        Boolean unassignGroup
 ) {
+
+    public UpdateLearnerRequest(String firstName, String lastName, String emailAddress, String contactNumber,
+                                Gender gender, LocalDate dateOfBirth, Long groupId, Boolean slowLearner,
+                                Long subjectId, String studentNumber, String performedBy) {
+        this(firstName, lastName, emailAddress, contactNumber, gender, dateOfBirth, groupId, slowLearner,
+                subjectId, studentNumber, performedBy, null);
+    }
 }

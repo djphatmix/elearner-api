@@ -2,7 +2,7 @@ package ls.co.elearner.teacher.mapper;
 
 import ls.co.elearner.grade.entity.Grade;
 import ls.co.elearner.profile.entity.Profile;
-import ls.co.elearner.teacher.dto.TeacherClassAssignmentResponse;
+import ls.co.elearner.teacher.dto.TeacherClassResponse;
 import ls.co.elearner.teacher.dto.TeacherDetailResponse;
 import ls.co.elearner.teacher.dto.TeacherListItemResponse;
 import ls.co.elearner.teacher.dto.TeacherResponse;
@@ -11,7 +11,7 @@ import ls.co.elearner.teacher.dto.TeacherSpecialityDto;
 import ls.co.elearner.teacher.dto.TeacherSpecialitiesResponse;
 import ls.co.elearner.teacher.dto.TimetableEntryResponse;
 import ls.co.elearner.teacher.entity.Teacher;
-import ls.co.elearner.teacher.entity.TeacherClassAssignment;
+import ls.co.elearner.teacher.model.TeacherClass;
 import ls.co.elearner.teacher.entity.TeacherQualification;
 import ls.co.elearner.teacher.entity.TeacherSpeciality;
 import ls.co.elearner.timetable.entity.TimetableEntry;
@@ -78,17 +78,17 @@ public final class TeacherMapper {
                 teacher.getSpecialities().stream().map(TeacherMapper::toSpecialityDto).toList());
     }
 
-    public static TeacherClassAssignmentResponse toClassAssignmentResponse(TeacherClassAssignment assignment, long learnerCount, boolean classTeacher) {
-        Grade grade = assignment.getGroup().getGrade();
-        return new TeacherClassAssignmentResponse(
-                assignment.getTeacher().getId(),
-                assignment.getGroup().getId(),
-                assignment.getGroup().getName(),
+    public static TeacherClassResponse toClassResponse(TeacherClass teacherClass, long learnerCount, boolean classTeacher) {
+        Grade grade = teacherClass.group().getGrade();
+        return new TeacherClassResponse(
+                teacherClass.teacher().getId(),
+                teacherClass.group().getId(),
+                teacherClass.group().getName(),
                 grade.getId(),
                 grade.getName(),
                 gradeLevelOf(grade.getName()),
-                assignment.getSubject().getId(),
-                assignment.getSubject().getName(),
+                teacherClass.subject().getId(),
+                teacherClass.subject().getName(),
                 learnerCount,
                 classTeacher
         );

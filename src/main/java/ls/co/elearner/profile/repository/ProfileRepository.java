@@ -16,6 +16,8 @@ public interface ProfileRepository extends JpaRepository<Profile, Long> {
 
     boolean existsByEmailAddress(String emailAddress);
 
+    boolean existsByAccountIdAndIdentificationNumber(Long accountId, String identificationNumber);
+
     Optional<Profile> findByEmailAddressIgnoreCase(String emailAddress);
 
     @Query("SELECT p FROM Profile p WHERE p.account.id = :accountId AND p.role = 'ADMIN' ORDER BY p.createdAt DESC")

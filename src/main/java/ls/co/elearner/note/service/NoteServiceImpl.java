@@ -1,7 +1,11 @@
 package ls.co.elearner.note.service;
 
+import ls.co.elearner.auth.security.AuthenticatedUser;
+import ls.co.elearner.classnote.entity.ClassNote;
+import ls.co.elearner.classnote.service.ClassNoteService;
 import ls.co.elearner.exception.IngestException;
 import ls.co.elearner.knowledgebase.service.KnowledgeBaseService;
+import ls.co.elearner.knowledgebase.util.TextExtractor;
 import ls.co.elearner.note.dto.IngestNoteRequest;
 import ls.co.elearner.note.dto.RenameTopicsRequest;
 import ls.co.elearner.note.dto.SearchRequest;
@@ -9,12 +13,13 @@ import ls.co.elearner.note.dto.TopicRename;
 import ls.co.elearner.utils.IngestInputs;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Hands teacher notes to the knowledge base (Qdrant, via Spring AI's {@code VectorStore}), which embeds
@@ -29,21 +34,24 @@ public class NoteServiceImpl implements NoteService {
     private static final int MAXIMUM_LABEL_LENGTH = 120;
     private static final int MAXIMUM_TOPIC_RENAMES = 100;
 
-    private final KnowledgeBaseService knowledgeBaseService;
+    private static final Pattern NUMBER = Pattern.compile("\\d+");
 
-    public NoteServiceImpl(KnowledgeBaseService knowledgeBaseService) {
+    private final KnowledgeBaseService knowledgeBaseService;
+    private final ClassNoteService classNoteService;
+
+    public NoteServiceImpl(KnowledgeBaseService knowledgeBaseService, ClassNoteService classNoteService) {
         this.knowledgeBaseService = knowledgeBaseService;
+        this.classNoteService = classNoteService;
     }
 
     @Override
-    public Map<String, Object> ingestNoteIntoKnowledgeBase(IngestNoteRequest ingestNoteRequest) {
-        IngestInputs.requireIdentifier("schoolId", ingestNoteRequest.schoolId());
-        IngestInputs.requireIdentifier("classId", ingestNoteRequest.classId());
-        IngestInputs.requireIdentifier("gradeId", ingestNoteRequest.gradeId());
-        IngestInputs.requireGradeLevel(ingestNoteRequest.gradeLevel());
-        IngestInputs.requireIdentifier("subjectId", ingestNoteRequest.subjectId());
-        String cleanedTopicName = IngestInputs.cleanTopicName(ingestNoteRequest.topic());
+    @Transactional(readOnly = true)
+    public Map<String, Object> ingestNoteIntoKnowledgeBase(AuthenticatedUser caller, IngestNoteRequest ingestNoteRequest) {
+        if (ingestNoteRequest.classNoteId() == null) {
+            throw new IngestException(HttpStatus.BAD_REQUEST, "classNoteId is required");
+        }
         IngestInputs.requireIdentifier("noteId", ingestNoteRequest.noteId());
+        String cleanedTopicName = IngestInputs.cleanTopicName(ingestNoteRequest.topic());
         String cleanedTitle = IngestInputs.cleanText(ingestNoteRequest.title(), MAXIMUM_TITLE_LENGTH);
         if (cleanedTitle.isBlank()) {
             throw IngestInputs.badRequest("Title is required");
@@ -52,26 +60,41 @@ public class NoteServiceImpl implements NoteService {
         if (noteBodyText.length() > MAXIMUM_BODY_LENGTH) {
             throw IngestInputs.badRequest("Notes can be up to " + MAXIMUM_BODY_LENGTH + " characters");
         }
-        MultipartFile uploadedFile = ingestNoteRequest.file();
-        boolean hasUploadedFile = uploadedFile != null && !uploadedFile.isEmpty();
-        if (noteBodyText.isEmpty() && !hasUploadedFile) {
+        String attachmentKey = ingestNoteRequest.attachmentKey();
+        boolean hasAttachment = attachmentKey != null && !attachmentKey.isBlank();
+        if (noteBodyText.isEmpty() && !hasAttachment) {
             throw IngestInputs.badRequest("Send the note text, a file, or both");
         }
-        if (hasUploadedFile) {
-            requireSupportedExtension(uploadedFile);
+        if (hasAttachment) {
+            requireSupportedExtension(ingestNoteRequest.attachmentName());
+            if (attachmentKey.contains("..") || attachmentKey.startsWith("/")) {
+                throw IngestInputs.badRequest("The file key is not valid");
+            }
         }
 
+        ClassNote note = classNoteService.requireIngestableNote(caller, ingestNoteRequest.classNoteId(), attachmentKey);
+        var group = note.getGroup();
+        var grade = group.getGrade();
+        String schoolId = String.valueOf(grade.getAccount().getId());
+
         IngestNoteRequest cleanedRequest = new IngestNoteRequest(
-                ingestNoteRequest.schoolId(), ingestNoteRequest.classId(),
-                IngestInputs.cleanText(ingestNoteRequest.classLabel(), MAXIMUM_LABEL_LENGTH),
-                ingestNoteRequest.gradeId(), IngestInputs.cleanText(ingestNoteRequest.gradeName(), MAXIMUM_LABEL_LENGTH),
-                ingestNoteRequest.gradeLevel(), ingestNoteRequest.subjectId(),
-                IngestInputs.cleanText(ingestNoteRequest.subjectName(), MAXIMUM_LABEL_LENGTH), cleanedTopicName,
+                schoolId, String.valueOf(group.getId()),
+                IngestInputs.cleanText(group.getName(), MAXIMUM_LABEL_LENGTH),
+                String.valueOf(grade.getId()), IngestInputs.cleanText(grade.getName(), MAXIMUM_LABEL_LENGTH),
+                gradeLevelOf(grade.getName()), String.valueOf(note.getSubject().getId()),
+                IngestInputs.cleanText(note.getSubject().getName(), MAXIMUM_LABEL_LENGTH), cleanedTopicName,
                 ingestNoteRequest.noteId(), cleanedTitle,
-                IngestInputs.cleanText(ingestNoteRequest.authorName(), MAXIMUM_LABEL_LENGTH), noteBodyText, uploadedFile);
+                IngestInputs.cleanText(ingestNoteRequest.authorName(), MAXIMUM_LABEL_LENGTH), noteBodyText,
+                hasAttachment ? attachmentKey : null, ingestNoteRequest.attachmentName(),
+                ingestNoteRequest.classNoteId());
 
         List<String> warnings = knowledgeBaseService.ingestNote(cleanedRequest);
         return Map.of("noteId", ingestNoteRequest.noteId(), "warnings", warnings);
+    }
+
+    private static int gradeLevelOf(String gradeName) {
+        Matcher matcher = NUMBER.matcher(gradeName == null ? "" : gradeName);
+        return matcher.find() ? Integer.parseInt(matcher.group()) : 0;
     }
 
     @Override
@@ -122,10 +145,8 @@ public class NoteServiceImpl implements NoteService {
         return knowledgeBaseService.search(searchRequest);
     }
 
-    private static void requireSupportedExtension(MultipartFile uploadedFile) {
-        String fileName = uploadedFile.getOriginalFilename() == null ? "" : uploadedFile.getOriginalFilename();
-        int lastDotPosition = fileName.lastIndexOf('.');
-        String fileExtension = lastDotPosition < 0 ? "" : fileName.substring(lastDotPosition + 1).toLowerCase(Locale.ROOT);
+    private static void requireSupportedExtension(String fileName) {
+        String fileExtension = TextExtractor.extensionOf(fileName);
         if (!SUPPORTED_FILE_EXTENSIONS.contains(fileExtension)) {
             throw new IngestException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Only txt, pdf, doc and docx files can be ingested");
         }

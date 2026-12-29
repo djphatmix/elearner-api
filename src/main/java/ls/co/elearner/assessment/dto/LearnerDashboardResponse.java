@@ -10,6 +10,7 @@ public record LearnerDashboardResponse(
         BigDecimal average,
         Integer position,
         int gradeSize,
+        BigDecimal quizAverage,
         List<DashboardSubjectDto> subjects,
         List<DueAssignmentDto> dueAssignments,
         List<UpcomingWorkDto> upcomingWork) {

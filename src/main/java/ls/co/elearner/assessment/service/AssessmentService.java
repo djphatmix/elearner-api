@@ -9,6 +9,7 @@ import ls.co.elearner.assessment.dto.PerformanceResponse;
 import ls.co.elearner.assessment.dto.SaveMarksRequest;
 import ls.co.elearner.auth.security.AuthenticatedUser;
 
+import java.time.LocalDate;
 import java.util.List;
 
 public interface AssessmentService {
@@ -26,6 +27,9 @@ public interface AssessmentService {
     AssessmentResponse saveMarks(Long profileId, Long id, SaveMarksRequest request, AuthenticatedUser caller);
 
     PerformanceResponse getPerformance(Long profileId, Long groupId, Long subjectId, AuthenticatedUser caller);
+
+    PerformanceResponse getTermPerformance(Long profileId, Long groupId, Long subjectId,
+                                           LocalDate from, LocalDate to, AuthenticatedUser caller);
 
     List<LearnerOverviewRow> getOverview(Long profileId, AuthenticatedUser caller);
 

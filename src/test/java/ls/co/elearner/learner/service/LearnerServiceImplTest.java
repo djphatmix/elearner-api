@@ -20,6 +20,7 @@ import ls.co.elearner.learner.repository.LearnerGroupAllocationRepository;
 import ls.co.elearner.learner.repository.LearnerRepository;
 import ls.co.elearner.learner.repository.LearnerSlowFlagRepository;
 import ls.co.elearner.profile.entity.Profile;
+import ls.co.elearner.profile.enums.IdentificationType;
 import ls.co.elearner.profile.enums.Role;
 import ls.co.elearner.profile.service.ProfileService;
 import ls.co.elearner.subject.repository.SubjectRepository;
@@ -98,7 +99,7 @@ class LearnerServiceImplTest {
                 .when(profileService).checkIfEmailAddressAlreadyExists("learner@school.test");
 
         CreateLearnerRequest request = new CreateLearnerRequest(
-                1L, "Jane", "Doe", "learner@school.test", "0821234567",
+                1L, "Jane", "Doe", "learner@school.test", IdentificationType.ID, "9001015800088", "0821234567",
                 null, null, null, null, null);
 
         ApiException exception = assertThrows(ApiException.class,
@@ -168,7 +169,7 @@ class LearnerServiceImplTest {
         when(accountRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(account));
 
         CreateLearnerRequest request = new CreateLearnerRequest(
-                1L, "Jane", "Doe", "jane@school.test", "0821234567",
+                1L, "Jane", "Doe", "jane@school.test", IdentificationType.ID, "9001015800088", "0821234567",
                 null, null, null, true, null);
 
         learnerService.addLearner(request);
@@ -192,7 +193,7 @@ class LearnerServiceImplTest {
         when(accountRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(account));
 
         CreateLearnerRequest request = new CreateLearnerRequest(
-                1L, "Jane", "Doe", "jane@school.test", "0821234567",
+                1L, "Jane", "Doe", "jane@school.test", IdentificationType.ID, "9001015800088", "0821234567",
                 null, null, null, true, null);
 
         learnerService.addLearner(request);
@@ -216,7 +217,7 @@ class LearnerServiceImplTest {
         when(accountRepository.existsBySchoolCode("PHT1")).thenReturn(false);
 
         CreateLearnerRequest request = new CreateLearnerRequest(
-                1L, "Jane", "Doe", "jane@school.test", "0821234567",
+                1L, "Jane", "Doe", "jane@school.test", IdentificationType.ID, "9001015800088", "0821234567",
                 null, null, null, true, null);
 
         learnerService.addLearner(request);
@@ -245,7 +246,7 @@ class LearnerServiceImplTest {
         when(learnerRepository.existsByStudentNumber("MANUAL-123")).thenReturn(false);
 
         CreateLearnerRequest request = new CreateLearnerRequest(
-                1L, "Jane", "Doe", "jane@school.test", "0821234567",
+                1L, "Jane", "Doe", "jane@school.test", IdentificationType.ID, "9001015800088", "0821234567",
                 null, null, null, false, "MANUAL-123");
 
         learnerService.addLearner(request);
@@ -265,7 +266,7 @@ class LearnerServiceImplTest {
         when(learnerRepository.existsByStudentNumber("DUP-1")).thenReturn(true);
 
         CreateLearnerRequest request = new CreateLearnerRequest(
-                1L, "Jane", "Doe", "jane@school.test", "0821234567",
+                1L, "Jane", "Doe", "jane@school.test", IdentificationType.ID, "9001015800088", "0821234567",
                 null, null, null, false, "DUP-1");
 
         assertThrows(IllegalArgumentException.class, () -> learnerService.addLearner(request));
@@ -283,7 +284,7 @@ class LearnerServiceImplTest {
         when(accountRepository.existsBySchoolCode("PHT")).thenReturn(false);
 
         CreateLearnerRequest request = new CreateLearnerRequest(
-                1L, "Jane", "Doe", "jane@school.test", "0821234567",
+                1L, "Jane", "Doe", "jane@school.test", IdentificationType.ID, "9001015800088", "0821234567",
                 null, null, null, true, null);
 
         learnerService.addLearner(request);
@@ -305,7 +306,7 @@ class LearnerServiceImplTest {
         when(accountRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(account));
 
         CreateLearnerRequest request = new CreateLearnerRequest(
-                1L, "Jane", "Doe", "jane@school.test", "0821234567",
+                1L, "Jane", "Doe", "jane@school.test", IdentificationType.ID, "9001015800088", "0821234567",
                 null, null, null, true, null);
 
         assertThrows(IllegalArgumentException.class, () -> learnerService.addLearner(request));

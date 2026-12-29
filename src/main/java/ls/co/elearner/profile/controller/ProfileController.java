@@ -59,12 +59,15 @@ public class ProfileController {
         }
         profileService.checkIfEmailAddressAlreadyExists(request.emailAddress());
         Account account = accountService.getAccount(request.accountId());
+        profileService.checkIfIdentificationNumberAlreadyExists(account.getId(), request.identificationNumber());
 
         FirstAdministratorRequest administrator = new FirstAdministratorRequest(
                 request.firstName(),
                 request.lastName(),
                 request.contactNumber(),
-                request.emailAddress());
+                request.emailAddress(),
+                request.identificationType(),
+                request.identificationNumber());
         Profile profile = profileService.createProfile(account, administrator, request.role(), Instant.now(), request.dateOfBirth());
 
         return ResponseEntity.created(URI.create("/api/profiles/" + profile.getId())).build();

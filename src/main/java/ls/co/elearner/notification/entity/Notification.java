@@ -18,7 +18,7 @@ public class Notification {
 
     public enum Kind { MESSAGE, NOTICE, UPDATE }
 
-    public enum Scope { CLASS, GRADE, SCHOOL, DIRECT }
+    public enum Scope { CLASS, GRADE, SCHOOL, TEACHERS, DIRECT }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

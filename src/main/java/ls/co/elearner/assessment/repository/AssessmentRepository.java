@@ -12,6 +12,9 @@ public interface AssessmentRepository extends JpaRepository<Assessment, Long> {
     List<Assessment> findByAccountIdAndGroupIdAndDueDateBetween(Long accountId, Long groupId,
                                                                 LocalDate from, LocalDate to);
 
+    List<Assessment> findByAccountIdAndGroupIdAndAssignedDateBetween(Long accountId, Long groupId,
+                                                                     LocalDate from, LocalDate to);
+
     List<Assessment> findByAccountIdAndGroupId(Long accountId, Long groupId);
 
     List<Assessment> findByAccountIdAndGroupIdAndSubjectId(Long accountId, Long groupId, Long subjectId);

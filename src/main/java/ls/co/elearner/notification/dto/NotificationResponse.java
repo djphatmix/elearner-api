@@ -12,16 +12,19 @@ public record NotificationResponse(
         String body,
         Long referenceId,
         String senderName,
+        Long senderId,
         Instant createdAt,
         Instant readAt
 ) {
     public static NotificationResponse from(Notification n) {
         String senderName = null;
+        Long senderId = null;
         if (n.getSender() != null) {
             senderName = (n.getSender().getFirstName() + " " + n.getSender().getLastName()).trim();
+            senderId = n.getSender().getId();
         }
         return new NotificationResponse(
                 n.getId(), n.getKind(), n.getScope(), n.getTitle(), n.getBody(),
-                n.getReferenceId(), senderName, n.getCreatedAt(), n.getReadAt());
+                n.getReferenceId(), senderName, senderId, n.getCreatedAt(), n.getReadAt());
     }
 }

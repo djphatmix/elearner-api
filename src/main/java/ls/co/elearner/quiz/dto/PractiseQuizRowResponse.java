@@ -10,6 +10,7 @@ public record PractiseQuizRowResponse(
         int questionCount,
         String startedAt,
         String completedAt,
-        /** Null until the quiz is submitted. */
-        Integer percent) {
+        Integer percent,
+        boolean retakeAllowed,
+        boolean openAttempt) {
 }

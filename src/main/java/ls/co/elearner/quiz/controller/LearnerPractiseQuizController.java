@@ -4,6 +4,8 @@ import jakarta.validation.Valid;
 import ls.co.elearner.auth.security.AuthContext;
 import ls.co.elearner.exception.ApiException;
 import ls.co.elearner.learner.service.LearnerService;
+import ls.co.elearner.parentlearner.repository.ParentLearnerRepository;
+import ls.co.elearner.profile.enums.Role;
 import ls.co.elearner.quiz.dto.AttemptProgressRequest;
 import ls.co.elearner.quiz.dto.AttemptStartResponse;
 import ls.co.elearner.quiz.dto.PractiseQuizRowResponse;
@@ -28,10 +30,13 @@ public class LearnerPractiseQuizController {
 
     private final PractiseQuizService practiseQuizService;
     private final LearnerService learnerService;
+    private final ParentLearnerRepository parentLearnerRepository;
 
-    public LearnerPractiseQuizController(PractiseQuizService practiseQuizService, LearnerService learnerService) {
+    public LearnerPractiseQuizController(PractiseQuizService practiseQuizService, LearnerService learnerService,
+                                         ParentLearnerRepository parentLearnerRepository) {
         this.practiseQuizService = practiseQuizService;
         this.learnerService = learnerService;
+        this.parentLearnerRepository = parentLearnerRepository;
     }
 
     @GetMapping("/subjects")
@@ -47,7 +52,7 @@ public class LearnerPractiseQuizController {
     @PostMapping
     public AttemptStartResponse generate(@PathVariable Long learnerId,
                                          @Valid @RequestBody PractiseQuizSetupRequest request) {
-        return practiseQuizService.generate(ownProfileId(learnerId), request);
+        return practiseQuizService.generate(generatingProfileId(learnerId), request);
     }
 
     @GetMapping
@@ -66,10 +71,27 @@ public class LearnerPractiseQuizController {
         practiseQuizService.saveProgress(ownProfileId(learnerId), practiseQuizId, progress);
     }
 
+    @PostMapping("/{practiseQuizId}/retake")
+    public AttemptStartResponse retake(@PathVariable Long learnerId, @PathVariable Long practiseQuizId) {
+        return practiseQuizService.retake(ownProfileId(learnerId), practiseQuizId);
+    }
+
     @PostMapping("/{practiseQuizId}/submit")
     public Object submit(@PathVariable Long learnerId, @PathVariable Long practiseQuizId,
                          @Valid @RequestBody AttemptProgressRequest progress) {
         return practiseQuizService.submit(ownProfileId(learnerId), practiseQuizId, progress);
+    }
+
+    private Long generatingProfileId(Long learnerId) {
+        var user = AuthContext.get();
+        if (user != null && user.role() == Role.PARENT) {
+            Long learnerProfileId = learnerService.getLearner(learnerId).getProfile().getId();
+            if (parentLearnerRepository.findByProfileIdAndLearnerId(user.profileId(), learnerId).isEmpty()) {
+                throw new ApiException("You can only generate quizzes for your own children", HttpStatus.FORBIDDEN);
+            }
+            return learnerProfileId;
+        }
+        return ownProfileId(learnerId);
     }
 
     private Long ownProfileId(Long learnerId) {

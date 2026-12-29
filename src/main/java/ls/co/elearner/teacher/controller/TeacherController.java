@@ -8,8 +8,7 @@ import ls.co.elearner.subject.dto.SubjectTopicUsage;
 import ls.co.elearner.subject.dto.SubjectTopicsResponse;
 import ls.co.elearner.teacher.dto.AddClassSubjectTopicRequest;
 import ls.co.elearner.teacher.dto.CreateTeacherRequest;
-import ls.co.elearner.teacher.dto.TeacherClassAssignmentRequest;
-import ls.co.elearner.teacher.dto.TeacherClassAssignmentResponse;
+import ls.co.elearner.teacher.dto.TeacherClassResponse;
 import ls.co.elearner.teacher.dto.TeacherDetailResponse;
 import ls.co.elearner.teacher.dto.TeacherListItemResponse;
 import ls.co.elearner.teacher.dto.TeacherQualificationDto;
@@ -21,6 +20,7 @@ import ls.co.elearner.teacher.dto.TimetableEntryResponse;
 import ls.co.elearner.teacher.dto.UpdatePersonalDetailsRequest;
 import ls.co.elearner.teacher.dto.UpdateTeacherRequest;
 import ls.co.elearner.teacher.mapper.TeacherMapper;
+import ls.co.elearner.teacher.model.TeacherClass;
 import ls.co.elearner.teacher.service.TeacherService;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -31,7 +31,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
-import ls.co.elearner.teacher.entity.TeacherClassAssignment;
+import ls.co.elearner.teacher.model.TeacherClass;
 
 @RestController
 @RequestMapping("/api/teachers")
@@ -83,7 +83,7 @@ public class TeacherController {
     }
 
     @GetMapping("/{profileId}/classes")
-    public List<TeacherClassAssignmentResponse> getOwnClassAssignments(@PathVariable Long profileId) {
+    public List<TeacherClassResponse> getOwnClasses(@PathVariable Long profileId) {
         AuthenticatedUser caller = AuthContext.get();
         return toResponsesWithLearnerCounts(teacherService.getOwnClassAssignments(profileId, caller));
     }
@@ -116,11 +116,6 @@ public class TeacherController {
     @GetMapping("/{profileId}/slow-learner-flags")
     public List<SlowLearnerFlagResponse> getOwnSlowLearnerFlags(@PathVariable Long profileId) {
         return teacherService.getOwnSlowLearnerFlags(profileId, AuthContext.get());
-    }
-
-    @GetMapping("/{id}/class-assignments")
-    public List<TeacherClassAssignmentResponse> getClassAssignments(@PathVariable Long id) {
-        return toResponsesWithLearnerCounts(teacherService.getClassAssignments(id));
     }
 
     @GetMapping("/{id}/qualifications")
@@ -169,29 +164,22 @@ public class TeacherController {
                 .toList();
     }
 
-    @PutMapping("/{id}/class-assignments")
-    public List<TeacherClassAssignmentResponse> replaceClassAssignments(
-            @PathVariable Long id,
-            @Valid @RequestBody List<@Valid TeacherClassAssignmentRequest> requests) {
-        return toResponsesWithLearnerCounts(teacherService.replaceClassAssignments(id, requests));
-    }
-
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteTeacher(@PathVariable Long id) {
         teacherService.deleteTeacher(id);
     }
 
-    /** Attaches each assignment's current learner count and class-teacher flag, batched per distinct class. */
-    private List<TeacherClassAssignmentResponse> toResponsesWithLearnerCounts(List<TeacherClassAssignment> assignments) {
-        List<Long> groupIds = assignments.stream().map(a -> a.getGroup().getId()).distinct().toList();
+    /** Attaches each class's current learner count and class-teacher flag, batched per distinct class. */
+    private List<TeacherClassResponse> toResponsesWithLearnerCounts(List<TeacherClass> classes) {
+        List<Long> groupIds = classes.stream().map(c -> c.group().getId()).distinct().toList();
         Map<Long, Long> learnerCounts = gradeService.countLearnersByGroupIds(groupIds);
-        return assignments.stream()
-                .map(a -> {
-                    long learnerCount = learnerCounts.getOrDefault(a.getGroup().getId(), 0L);
-                    boolean classTeacher = a.getGroup().getClassTeacher() != null
-                            && a.getGroup().getClassTeacher().getId().equals(a.getTeacher().getId());
-                    return TeacherMapper.toClassAssignmentResponse(a, learnerCount, classTeacher);
+        return classes.stream()
+                .map(c -> {
+                    long learnerCount = learnerCounts.getOrDefault(c.group().getId(), 0L);
+                    boolean classTeacher = c.group().getClassTeacher() != null
+                            && c.group().getClassTeacher().getId().equals(c.teacher().getId());
+                    return TeacherMapper.toClassResponse(c, learnerCount, classTeacher);
                 })
                 .toList();
     }

@@ -15,6 +15,7 @@ public record AssessmentRequest(
         String category,
         @NotBlank @Size(max = 500) String title,
         @Size(max = 2000) String description,
+        LocalDate assignedDate,
         @NotNull LocalDate dueDate,
         @NotNull @DecimalMin(value = "0", inclusive = false) @DecimalMax("1000") BigDecimal maxScore
 ) {

@@ -1,17 +1,21 @@
 package ls.co.elearner.classnote.service;
 
+import ls.co.elearner.account.entity.Account;
 import ls.co.elearner.auth.security.AuthenticatedUser;
 import ls.co.elearner.classnote.dto.ClassNoteResponse;
 import ls.co.elearner.classnote.dto.CreateClassNoteRequest;
 import ls.co.elearner.classnote.dto.NoteAttachmentDto;
 import ls.co.elearner.classnote.dto.NoteSubjectResponse;
 import ls.co.elearner.classnote.dto.UpdateNoteIndexStatusRequest;
+import ls.co.elearner.classnote.dto.UploadUrlRequest;
+import ls.co.elearner.classnote.dto.UploadUrlResponse;
 import ls.co.elearner.classnote.entity.ClassNote;
 import ls.co.elearner.classnote.repository.ClassNoteRepository;
 import ls.co.elearner.exception.ApiException;
 import ls.co.elearner.grade.entity.Group;
 import ls.co.elearner.profile.entity.Profile;
 import ls.co.elearner.profile.repository.ProfileRepository;
+import ls.co.elearner.storage.AwsS3Service;
 import ls.co.elearner.subject.entity.Subject;
 import ls.co.elearner.subject.repository.SubjectRepository;
 import ls.co.elearner.teacher.service.TeacherService;
@@ -31,7 +35,6 @@ public class ClassNoteService {
     private static final int MAX_TITLE = 120;
     private static final int MAX_TOPIC = 80;
     private static final int MAX_BODY = 5000;
-    private static final int MAX_ATTACHMENT_DATA = 7_000_000;
     private static final Duration INDEX_STUCK_AFTER = Duration.ofMinutes(11);
     private static final String INDEX_STUCK_MESSAGE = "Indexing did not finish. Try again.";
     private static final Set<String> INDEX_STATUSES = Set.of("PENDING", "DONE", "FAILED");
@@ -40,15 +43,18 @@ public class ClassNoteService {
     private final TeacherService teacherService;
     private final ProfileRepository profileRepository;
     private final SubjectRepository subjectRepository;
+    private final AwsS3Service s3Service;
 
     public ClassNoteService(ClassNoteRepository noteRepository,
                             TeacherService teacherService,
                             ProfileRepository profileRepository,
-                            SubjectRepository subjectRepository) {
+                            SubjectRepository subjectRepository,
+                            AwsS3Service s3Service) {
         this.noteRepository = noteRepository;
         this.teacherService = teacherService;
         this.profileRepository = profileRepository;
         this.subjectRepository = subjectRepository;
+        this.s3Service = s3Service;
     }
 
     @Transactional(readOnly = true)
@@ -106,7 +112,11 @@ public class ClassNoteService {
     @Transactional
     public void delete(Long profileId, AuthenticatedUser caller, Long noteId) {
         ClassNote note = requireOwnNote(profileId, caller, noteId);
+        String attachmentKey = note.getAttachmentKey();
         noteRepository.delete(note);
+        if (attachmentKey != null) {
+            s3Service.deleteObject(attachmentKey);
+        }
     }
 
     @Transactional
@@ -121,6 +131,24 @@ public class ClassNoteService {
         note.setIndexMessage(request.message() == null || request.message().isBlank() ? null : request.message().trim());
         note.setIndexStartedAt(status.equals("PENDING") ? Instant.now() : null);
         return toResponse(noteRepository.save(note), profileId);
+    }
+
+    /**
+     * The saved note an ingest request refers to, checked to be the caller's own note on a group and subject
+     * they teach, with the attachment key it was saved with.
+     */
+    @Transactional(readOnly = true)
+    public ClassNote requireIngestableNote(AuthenticatedUser caller, Long noteId, String attachmentKey) {
+        if (caller == null || caller.profileId() == null) {
+            throw new ApiException("Sign in to ingest notes", HttpStatus.UNAUTHORIZED);
+        }
+        ClassNote note = requireOwnNote(caller.profileId(), caller, noteId);
+        String savedKey = note.getAttachmentKey();
+        boolean hasAttachment = attachmentKey != null && !attachmentKey.isBlank();
+        if (hasAttachment && !attachmentKey.equals(savedKey)) {
+            throw new ApiException("The file does not belong to this note", HttpStatus.BAD_REQUEST);
+        }
+        return note;
     }
 
     private ClassNote requireOwnNote(Long profileId, AuthenticatedUser caller, Long noteId) {
@@ -150,8 +178,8 @@ public class ClassNoteService {
         if (!"file".equals(attachment.kind())) {
             throw bad("Attachment kind must be link or file.");
         }
-        if (attachment.dataUrl() == null || attachment.dataUrl().length() > MAX_ATTACHMENT_DATA) {
-            throw bad("Attachment file is missing or too large.");
+        if (attachment.key() == null || attachment.key().isBlank()) {
+            throw bad("Attachment file has not been uploaded.");
         }
     }
 
@@ -192,7 +220,54 @@ public class ClassNoteService {
         note.setAttachmentName(attachment.name());
         note.setAttachmentType(attachment.type());
         note.setAttachmentSize(attachment.size());
-        note.setAttachmentData(attachment.dataUrl());
+        if (!"file".equals(attachment.kind())) {
+            note.setAttachmentData(null);
+            note.setAttachmentKey(null);
+            return;
+        }
+        String key = attachment.key();
+        if (!key.equals(note.getAttachmentKey())) {
+            String expectedPrefix = AwsS3Service.folderPrefix(
+                    schoolCode(note),
+                    note.getSubject().getName(),
+                    note.getGroup().getGrade().getName(),
+                    note.getGroup().getName());
+            if (!key.startsWith(expectedPrefix)) {
+                throw bad("Attachment key does not belong to this class.");
+            }
+        }
+        note.setAttachmentKey(key);
+        note.setAttachmentData(null);
+    }
+
+    private String schoolCode(ClassNote note) {
+        Account account = note.getAuthor().getAccount();
+        return account == null ? null : account.getSchoolCode();
+    }
+
+    /** Issues a presigned PUT URL for a file the browser will upload straight to S3. */
+    @Transactional(readOnly = true)
+    public UploadUrlResponse uploadUrl(Long profileId, AuthenticatedUser caller, UploadUrlRequest request) {
+        if (request.groupId() == null || request.subjectId() == null
+                || request.fileName() == null || request.fileName().isBlank()) {
+            throw bad("Group, subject and file name are required.");
+        }
+        Group group = teacherService.requireTaughtGroup(profileId, caller, request.groupId(), request.subjectId());
+        Subject subject = subjectRepository.findById(request.subjectId())
+                .orElseThrow(() -> new ApiException("Subject not found", HttpStatus.NOT_FOUND));
+        Profile author = profileRepository.findById(profileId)
+                .orElseThrow(() -> new ApiException("Teacher not found", HttpStatus.NOT_FOUND));
+        Account account = author.getAccount();
+        String key = AwsS3Service.buildAttachmentKey(
+                account == null ? null : account.getSchoolCode(),
+                subject.getName(),
+                group.getGrade().getName(),
+                group.getName(),
+                request.fileName());
+        String contentType = request.contentType() == null || request.contentType().isBlank()
+                ? "application/octet-stream"
+                : request.contentType();
+        return new UploadUrlResponse(key, s3Service.presignedPutUrl(key, contentType));
     }
 
     private ClassNoteResponse toResponse(ClassNote note, Long callerProfileId) {
@@ -210,7 +285,10 @@ public class ClassNoteService {
                         note.getAttachmentName(),
                         note.getAttachmentType(),
                         note.getAttachmentSize(),
-                        note.getAttachmentData());
+                        note.getAttachmentKey(),
+                        note.getAttachmentKey() != null
+                                ? s3Service.presignedGetUrl(note.getAttachmentKey())
+                                : note.getAttachmentData());
         Profile author = note.getAuthor();
         return new ClassNoteResponse(
                 note.getId(),

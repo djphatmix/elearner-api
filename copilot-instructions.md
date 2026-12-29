@@ -110,4 +110,5 @@ Pass one request DTO into a service method when several fields belong to one act
 
 - Put tests in `src/test/java` under the same feature package as the production class.
 - Write focused tests for service behaviour and controller contracts (for example with `@WebMvcTest` for controllers and plain unit tests for services). Test behaviour that the change introduces or fixes.
-- Run `./mvnw test` (or `mvn test`) before considering a task complete. Use `./mvnw spring-boot:run` to start the API locally.
+- Always use JDK 21 for Maven commands and for running the API. Do not use JDK 23 (the default Homebrew JDK here): Lombok 1.18.34 under Spring Boot 3.3.5 fails to compile on it. Set `JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-21.jdk/Contents/Home` before running Maven, for example `JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-21.jdk/Contents/Home ./mvnw test`.
+- Run `./mvnw test` (or `mvn test`) before considering a task complete. Use `./mvnw spring-boot:run` to start the API locally, with the JDK 21 `JAVA_HOME` above.

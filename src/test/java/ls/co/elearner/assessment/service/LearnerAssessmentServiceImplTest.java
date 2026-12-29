@@ -13,6 +13,7 @@ import ls.co.elearner.grade.entity.Group;
 import ls.co.elearner.learner.entity.Learner;
 import ls.co.elearner.learner.repository.LearnerRepository;
 import ls.co.elearner.quiz.repository.QuizAttemptRepository;
+import ls.co.elearner.quiz.repository.PractiseQuizRepository;
 import ls.co.elearner.quiz.repository.QuizPublicationRepository;
 import ls.co.elearner.profile.entity.Profile;
 import ls.co.elearner.profile.enums.Role;
@@ -55,6 +56,8 @@ class LearnerAssessmentServiceImplTest {
     @Mock
     private QuizPublicationRepository quizPublicationRepository;
     @Mock
+    private PractiseQuizRepository practiseQuizRepository;
+    @Mock
     private TimetableEntryRepository timetableEntryRepository;
     private final Clock clock = Clock.fixed(Instant.parse("2025-01-15T00:00:00Z"), ZoneOffset.UTC);
     private LearnerAssessmentServiceImpl service;
@@ -63,7 +66,7 @@ class LearnerAssessmentServiceImplTest {
     void setUp() {
         service = new LearnerAssessmentServiceImpl(learnerRepository, assessmentRepository,
                 assessmentMarkRepository, quizAttemptRepository, quizPublicationRepository,
-                timetableEntryRepository, clock);
+                practiseQuizRepository, timetableEntryRepository, clock);
     }
 
     @Test

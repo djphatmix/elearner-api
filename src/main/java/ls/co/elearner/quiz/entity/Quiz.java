@@ -60,6 +60,10 @@ public class Quiz extends AuditableEntity {
     @Column(nullable = false)
     private int revision;
 
+    /** When false, a learner gets one completed attempt. */
+    @Column(name = "allow_multiple_attempts", nullable = false)
+    private boolean allowMultipleAttempts;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "author_profile_id", nullable = false)
     private Profile author;

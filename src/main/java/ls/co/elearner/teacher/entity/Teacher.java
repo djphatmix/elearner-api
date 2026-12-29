@@ -56,7 +56,4 @@ public class Teacher extends AuditableEntity {
     @OneToMany(mappedBy = "teacher", cascade = CascadeType.ALL, orphanRemoval = true)
     private Set<TeacherSpeciality> specialities = new HashSet<>();
 
-    @OneToMany(mappedBy = "teacher", cascade = CascadeType.ALL, orphanRemoval = true)
-    private Set<TeacherClassAssignment> classAssignments = new HashSet<>();
-
 }

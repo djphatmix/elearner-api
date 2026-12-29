@@ -1,7 +1,9 @@
 package ls.co.elearner.learner.repository;
 
+import jakarta.persistence.LockModeType;
 import ls.co.elearner.learner.entity.Learner;
 import org.springframework.data.domain.Page;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -19,6 +21,10 @@ public interface LearnerRepository extends JpaRepository<Learner, Long> {
     @Override
     @EntityGraph(attributePaths = {"profile", "profile.account", "group", "group.grade"})
     Optional<Learner> findById(Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT l FROM Learner l WHERE l.id = :id")
+    Optional<Learner> findByIdForUpdate(@Param("id") Long id);
 
     boolean existsByStudentNumber(String studentNumber);
 

@@ -17,8 +17,9 @@ public record LearnerProgressResponse(
     }
 
     public record ProgressPoint(
-            LocalDate monthStart,
-            LocalDate monthEnd,
+            String termName,
+            LocalDate termStart,
+            LocalDate termEnd,
             BigDecimal learnerAverage,
             BigDecimal classAverage,
             Integer position,

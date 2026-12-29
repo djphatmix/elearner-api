@@ -121,12 +121,18 @@ public class LearnerServiceImpl implements LearnerService {
     public void addLearner(CreateLearnerRequest createLearnerRequest) {
         Account account = accountService.getAccount(createLearnerRequest.accountId());
 
-        profileService.checkIfEmailAddressAlreadyExists(createLearnerRequest.emailAddress());
+        String studentNumber = resolveStudentNumber(createLearnerRequest, account.getId());
+        String emailAddress = blankToNull(createLearnerRequest.emailAddress()) != null
+                ? createLearnerRequest.emailAddress()
+                : studentNumber + "@elearner.co.ls";
 
-        Profile profile = ProfileMapper.toProfile(createLearnerRequest, account);
+        profileService.checkIfEmailAddressAlreadyExists(emailAddress);
+        profileService.checkIfIdentificationNumberAlreadyExists(account.getId(), createLearnerRequest.identificationNumber());
+
+        Profile profile = ProfileMapper.toProfile(createLearnerRequest, account, emailAddress);
         Group group = resolveGroup(createLearnerRequest.groupId(), account.getId());
         Learner learner = LearnerMapper.toLearner(createLearnerRequest, profile, group);
-        learner.setStudentNumber(resolveStudentNumber(createLearnerRequest, account.getId()));
+        learner.setStudentNumber(studentNumber);
         learnerRepository.save(learner);
     }
 
@@ -247,8 +253,8 @@ public class LearnerServiceImpl implements LearnerService {
             }
             learner.setStudentNumber(updateLearnerRequest.studentNumber());
         }
-        if (updateLearnerRequest.groupId() != null) {
-            assignToGroup(learner, updateLearnerRequest.groupId(), profile.getAccount().getId(),
+        if (hasGroupChange(updateLearnerRequest)) {
+            assignToGroup(learner, requestedGroupId(updateLearnerRequest), profile.getAccount().getId(),
                     updateLearnerRequest.performedBy());
         }
 
@@ -259,14 +265,17 @@ public class LearnerServiceImpl implements LearnerService {
         Profile profile = learner.getProfile();
         boolean hasPersonalChanges = request.firstName() != null || request.lastName() != null
                 || request.emailAddress() != null || request.contactNumber() != null
-                || request.gender() != null || request.dateOfBirth() != null || request.groupId() != null;
+                || request.gender() != null || request.dateOfBirth() != null || hasGroupChange(request);
         if (!hasPersonalChanges) {
             return;
         }
+        if (Boolean.TRUE.equals(request.unassignGroup()) && learner.getGroup() != null) {
+            throw new ApiException("Only admins can unassign learners from a class", HttpStatus.FORBIDDEN);
+        }
         Long teacherProfileId = AuthContext.get().profileId();
         requireTeacherTeachesGroup(teacherProfileId, learner.getGroup() == null ? null : learner.getGroup().getId());
-        if (request.groupId() != null) {
-            requireTeacherTeachesGroup(teacherProfileId, request.groupId());
+        if (requestedGroupId(request) != null) {
+            requireTeacherTeachesGroup(teacherProfileId, requestedGroupId(request));
         }
 
         setIfPresent(request.firstName(), profile::setFirstName);
@@ -281,9 +290,17 @@ public class LearnerServiceImpl implements LearnerService {
         setIfPresent(request.contactNumber(), profile::setContactNumber);
         setIfPresent(request.gender(), learner::setGender);
         setIfPresent(request.dateOfBirth(), learner::setDateOfBirth);
-        if (request.groupId() != null) {
-            assignToGroup(learner, request.groupId(), profile.getAccount().getId(), request.performedBy());
+        if (hasGroupChange(request)) {
+            assignToGroup(learner, requestedGroupId(request), profile.getAccount().getId(), request.performedBy());
         }
+    }
+
+    private boolean hasGroupChange(UpdateLearnerRequest request) {
+        return request.groupId() != null || Boolean.TRUE.equals(request.unassignGroup());
+    }
+
+    private Long requestedGroupId(UpdateLearnerRequest request) {
+        return Boolean.TRUE.equals(request.unassignGroup()) ? null : request.groupId();
     }
 
     private void requireTeacherTeachesGroup(Long profileId, Long groupId) {

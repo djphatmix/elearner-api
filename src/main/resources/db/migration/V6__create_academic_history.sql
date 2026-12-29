@@ -9,7 +9,10 @@ CREATE TABLE academic_history (
     previous_school_contact_number  VARCHAR(40),
     last_grade_attended             VARCHAR(60),
     academic_average                DOUBLE PRECISION,
+    created_at                      TIMESTAMP(6) WITH TIME ZONE NOT NULL,
     updated_at                      TIMESTAMP(6) WITH TIME ZONE NOT NULL,
+    created_by                      VARCHAR(255),
+    last_modified_by                VARCHAR(255),
     CONSTRAINT uk_academic_history_learner UNIQUE (learner_id),
     CONSTRAINT fk_academic_history_learner FOREIGN KEY (learner_id) REFERENCES learner (id)
 );

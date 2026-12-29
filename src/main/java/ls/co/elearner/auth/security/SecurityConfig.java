@@ -65,8 +65,11 @@ public class SecurityConfig {
                         .requestMatchers("/api/teachers/*/attendance/**").hasAnyRole("ADMIN", "TEACHER")
                         // Teachers manage assessments for classes and subjects they teach (checked in the service).
                         .requestMatchers("/api/teachers/*/assessments/**").hasAnyRole("ADMIN", "TEACHER")
+                        // Notices are sent by teachers and admins; audience rules are checked in the service.
+                        .requestMatchers(HttpMethod.POST, "/api/notifications/notices").hasAnyRole("ADMIN", "SUPER_ADMIN", "TEACHER")
+                        .requestMatchers(HttpMethod.PUT, "/api/notifications/notices/*").hasAnyRole("ADMIN", "SUPER_ADMIN", "TEACHER")
+                        .requestMatchers(HttpMethod.DELETE, "/api/notifications/notices/*").hasAnyRole("ADMIN", "SUPER_ADMIN", "TEACHER")
                         // Notifications are per-recipient; each user only sees their own (checked in the service).
-                        .requestMatchers(HttpMethod.POST, "/api/notifications/admin/notices").hasAnyRole("ADMIN", "SUPER_ADMIN")
                         .requestMatchers("/api/notifications/**").authenticated()
                         // Teachers manage class notes for classes they teach (checked in the service).
                         .requestMatchers("/api/teachers/*/notes/**").hasAnyRole("ADMIN", "TEACHER")

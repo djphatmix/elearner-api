@@ -1,6 +1,7 @@
 package ls.co.elearner.profile.service;
 
 import ls.co.elearner.account.dto.FirstAdministratorRequest;
+import ls.co.elearner.profile.enums.IdentificationType;
 import ls.co.elearner.account.entity.Account;
 import ls.co.elearner.account.enums.AccountStatus;
 import ls.co.elearner.config.SmsService;
@@ -41,7 +42,7 @@ class ProfileServiceImplTest {
     void createsAdministratorProfileWithNormalisedEmailAndAdminRole() {
         Account account = new Account();
         Instant createdAt = Instant.now();
-        FirstAdministratorRequest request = new FirstAdministratorRequest("Jane", "Dlamini", "", "Jane@School.test");
+        FirstAdministratorRequest request = new FirstAdministratorRequest("Jane", "Dlamini", "", "Jane@School.test", IdentificationType.ID, "9001015800088");
 
         profileService.createProfile(account, request, Role.ADMIN, createdAt);
 
@@ -59,7 +60,7 @@ class ProfileServiceImplTest {
     @Test
     void createsProfileWithOptionalDateOfBirth() {
         Account account = new Account();
-        FirstAdministratorRequest request = new FirstAdministratorRequest("Jane", "Dlamini", "", "jane@school.test");
+        FirstAdministratorRequest request = new FirstAdministratorRequest("Jane", "Dlamini", "", "jane@school.test", IdentificationType.ID, "9001015800088");
         java.time.LocalDate dob = java.time.LocalDate.of(1990, 5, 1);
 
         profileService.createProfile(account, request, Role.ADMIN, Instant.now(), dob);

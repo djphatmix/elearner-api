@@ -136,7 +136,7 @@ Based on requirements SA-1 to SA-10, USR-1, USR-11:
 
 ## Implementation Notes
 
-- All endpoints require super admin authentication (not yet implemented in the API).
+- All endpoints require super admin authentication.
 - Email addresses are normalized to lowercase.
 - Contact numbers are optional for accounts.
 - Timestamps are in ISO 8601 format with timezone (UTC).

@@ -2,7 +2,8 @@ package ls.co.elearner.notification.controller;
 
 import jakarta.validation.Valid;
 import ls.co.elearner.auth.security.AuthContext;
-import ls.co.elearner.notification.dto.AdminNoticeRequest;
+import ls.co.elearner.notification.dto.NoticeRequest;
+import ls.co.elearner.notification.dto.NoticeUpdateRequest;
 import ls.co.elearner.notification.dto.NotificationResponse;
 import ls.co.elearner.notification.entity.Notification;
 import ls.co.elearner.notification.service.NotificationService;
@@ -45,9 +46,20 @@ public class NotificationController {
         notificationService.markAllRead(AuthContext.get());
     }
 
-    @PostMapping("/admin/notices")
+    @PostMapping("/notices")
     @ResponseStatus(HttpStatus.CREATED)
-    public void sendAdminNotice(@Valid @RequestBody AdminNoticeRequest request) {
-        notificationService.sendAdminNotice(AuthContext.get(), request);
+    public void sendNotice(@Valid @RequestBody NoticeRequest request) {
+        notificationService.sendNotice(AuthContext.get(), request);
+    }
+
+    @PutMapping("/notices/{reference}")
+    public void updateNotice(@PathVariable Long reference, @Valid @RequestBody NoticeUpdateRequest request) {
+        notificationService.updateNotice(AuthContext.get().profileId(), reference, request.title(), request.body());
+    }
+
+    @DeleteMapping("/notices/{reference}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteNotice(@PathVariable Long reference) {
+        notificationService.deleteNotice(AuthContext.get(), reference);
     }
 }

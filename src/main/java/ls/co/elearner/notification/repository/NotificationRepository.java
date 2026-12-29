@@ -27,6 +27,9 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     @EntityGraph(attributePaths = {"sender", "group"})
     List<Notification> findByKindAndScopeAndReferenceId(Notification.Kind kind, Notification.Scope scope, Long referenceId);
 
+    @EntityGraph(attributePaths = {"sender", "group"})
+    List<Notification> findByKindAndReferenceId(Notification.Kind kind, Long referenceId);
+
     @Query(value = "SELECT nextval('class_notice_seq')", nativeQuery = true)
     long nextClassNoticeReference();
 

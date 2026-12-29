@@ -30,6 +30,7 @@ import ls.co.elearner.quiz.repository.QuizAttemptRepository;
 import ls.co.elearner.quiz.repository.QuizPublicationRepository;
 import ls.co.elearner.quiz.repository.QuizRepository;
 import ls.co.elearner.subject.entity.Subject;
+import ls.co.elearner.subject.entity.SubjectTopic;
 import ls.co.elearner.teacher.service.TeacherService;
 import ls.co.elearner.timetable.entity.TimetableEntry;
 import ls.co.elearner.utils.IngestInputs;
@@ -134,8 +135,12 @@ public class QuizServiceImpl implements QuizService {
     @Override
     @Transactional(readOnly = true)
     public List<String> listTopics(Long profileId, AuthenticatedUser caller, Long gradeId, Long subjectId) {
-        Grade grade = requireTeachesGradeSubject(profileId, caller, gradeId, subjectId);
-        return knowledgeBaseService.listTopics(schoolIdOf(grade), String.valueOf(gradeId), String.valueOf(subjectId));
+        requireTeachesGradeSubject(profileId, caller, gradeId, subjectId);
+        return subjectOf(profileId, caller, subjectId).getTopics().stream()
+                .filter(topic -> topic.getGrade() != null && gradeId.equals(topic.getGrade().getId()))
+                .map(SubjectTopic::getName)
+                .sorted()
+                .toList();
     }
 
     @Override
@@ -233,6 +238,18 @@ public class QuizServiceImpl implements QuizService {
         Quiz quiz = requireQuiz(quizId);
         requireTeachesGradeSubject(profileId, caller, quiz.getGrade().getId(), quiz.getSubject().getId());
         List<QuizQuestionData> cleaned = cleanQuestions(request.questions());
+        if (request.topic() != null) {
+            quiz.setTopic(IngestInputs.cleanTopicName(request.topic()));
+        }
+        if (request.gradeId() != null && request.subjectId() != null
+                && (!request.gradeId().equals(quiz.getGrade().getId()) || !request.subjectId().equals(quiz.getSubject().getId()))) {
+            Grade grade = requireTeachesGradeSubject(profileId, caller, request.gradeId(), request.subjectId());
+            quiz.setGrade(grade);
+            quiz.setSubject(subjectOf(profileId, caller, request.subjectId()));
+            // Classes of the old grade no longer apply, so the quiz goes back to draft.
+            quizPublicationRepository.deleteByQuizId(quizId);
+            quizAssessmentSync.removeAllForQuiz(quizId);
+        }
 
         // Attempts in progress keep seeing the questions they were already given.
         for (QuizAttempt attempt : quizAttemptRepository.findByQuizId(quizId)) {
@@ -240,6 +257,9 @@ public class QuizServiceImpl implements QuizService {
                 attempt.setQuestions(new ArrayList<>(quiz.getQuestions()));
                 attempt.setRevision(quiz.getRevision());
             }
+        }
+        if (request.allowMultipleAttempts() != null) {
+            quiz.setAllowMultipleAttempts(request.allowMultipleAttempts());
         }
         quiz.setQuestions(cleaned);
         quiz.setRevision(quiz.getRevision() + 1);
@@ -417,7 +437,8 @@ public class QuizServiceImpl implements QuizService {
                 quiz.getSubject().getId(), quiz.getSubject().getName(), quiz.getTopic(), quiz.getQuestions(),
                 quiz.getCreatedBy(), quiz.getCreatedAt(), quiz.getAuthor().getId().equals(profileId),
                 publicationInfo(publication), completed, open, quiz.getRevision(),
-                edited ? quiz.getUpdatedAt() : null, edited ? quiz.getLastModifiedBy() : null);
+                edited ? quiz.getUpdatedAt() : null, edited ? quiz.getLastModifiedBy() : null,
+                quiz.isAllowMultipleAttempts());
     }
 
     private QuizPublicationInfoResponse publicationInfo(QuizPublication publication) {

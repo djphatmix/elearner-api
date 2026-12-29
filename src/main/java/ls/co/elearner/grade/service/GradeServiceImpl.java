@@ -36,17 +36,20 @@ public class GradeServiceImpl implements GradeService {
     private final LearnerRepository learnerRepository;
     private final AccountService accountService;
     private final TeacherRepository teacherRepository;
+    private final GradeTopicCatalogue gradeTopicCatalogue;
 
     public GradeServiceImpl(GradeRepository gradeRepository,
                             GroupRepository groupRepository,
                             LearnerRepository learnerRepository,
                             AccountService accountService,
-                            TeacherRepository teacherRepository) {
+                            TeacherRepository teacherRepository,
+                            GradeTopicCatalogue gradeTopicCatalogue) {
         this.gradeRepository = gradeRepository;
         this.groupRepository = groupRepository;
         this.learnerRepository = learnerRepository;
         this.accountService = accountService;
         this.teacherRepository = teacherRepository;
+        this.gradeTopicCatalogue = gradeTopicCatalogue;
     }
 
     @Override
@@ -59,10 +62,13 @@ public class GradeServiceImpl implements GradeService {
         }
 
         Grade grade = GradeMapper.toGrade(request, account);
+        grade.setGradeLevel(GradeLevelParser.parse(name));
         if (!grade.isMultiGrouped()) {
             grade.getGroups().add(GradeMapper.toGroup(grade, name));
         }
-        return gradeRepository.save(grade);
+        Grade saved = gradeRepository.save(grade);
+        gradeTopicCatalogue.apply(saved);
+        return saved;
     }
 
     @Override
@@ -79,10 +85,13 @@ public class GradeServiceImpl implements GradeService {
                 continue;
             }
             Grade grade = GradeMapper.toGrade(new CreateGradeRequest(accountId, trimmed, multiGrouped), account);
+            grade.setGradeLevel(GradeLevelParser.parse(trimmed));
             if (!multiGrouped) {
                 grade.getGroups().add(GradeMapper.toGroup(grade, trimmed));
             }
-            created.add(gradeRepository.save(grade));
+            Grade saved = gradeRepository.save(grade);
+            gradeTopicCatalogue.apply(saved);
+            created.add(saved);
         }
         return created;
     }
@@ -125,6 +134,8 @@ public class GradeServiceImpl implements GradeService {
                 throw new ApiException("Grade with name " + name + " already exists", HttpStatus.CONFLICT);
             }
             grade.setName(name);
+            grade.setGradeLevel(GradeLevelParser.parse(name));
+            gradeTopicCatalogue.apply(grade);
         }
         return grade;
     }

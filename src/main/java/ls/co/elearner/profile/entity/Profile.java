@@ -5,6 +5,7 @@ import ls.co.elearner.common.entity.AuditableEntity;
 import jakarta.persistence.*;
 import ls.co.elearner.account.entity.Account;
 import ls.co.elearner.account.enums.AccountStatus;
+import ls.co.elearner.profile.enums.IdentificationType;
 import ls.co.elearner.profile.enums.Role;
 import lombok.Getter;
 import lombok.Setter;
@@ -63,4 +64,11 @@ public class Profile extends AuditableEntity {
 
     @Column
     private LocalDate dateOfBirth;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private IdentificationType identificationType;
+
+    @Column(length = 40)
+    private String identificationNumber;
 }

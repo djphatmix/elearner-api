@@ -54,6 +54,9 @@ class GradeServiceImplTest {
     @Mock
     private TeacherRepository teacherRepository;
 
+    @Mock
+    private GradeTopicCatalogue gradeTopicCatalogue;
+
     @InjectMocks
     private GradeServiceImpl gradeService;
 

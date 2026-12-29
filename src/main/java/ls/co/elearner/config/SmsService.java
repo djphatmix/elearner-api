@@ -31,6 +31,9 @@ public class SmsService {
     }
 
     static String normalisePhoneNumber(String raw) {
+        if (raw == null || raw.isBlank()) {
+            throw new IllegalArgumentException("A contact number is required to send an SMS");
+        }
         String trimmed = raw.replaceAll("[\\s\\-()]", "");
         if (trimmed.startsWith("+")) {
             return trimmed;

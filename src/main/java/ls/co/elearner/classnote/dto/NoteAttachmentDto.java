@@ -6,6 +6,7 @@ public record NoteAttachmentDto(
         String name,
         String type,
         Long size,
+        String key,
         String dataUrl
 ) {
 }

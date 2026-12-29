@@ -1,1 +1,0 @@
-ALTER TABLE grade ADD COLUMN created_by VARCHAR(255);

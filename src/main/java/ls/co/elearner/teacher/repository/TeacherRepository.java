@@ -15,8 +15,7 @@ public interface TeacherRepository extends JpaRepository<Teacher, Long> {
     @EntityGraph(attributePaths = {
             "profile", "profile.account",
             "qualifications",
-            "specialities", "specialities.subject", "specialities.grades",
-            "classAssignments", "classAssignments.group", "classAssignments.group.grade", "classAssignments.subject"
+            "specialities", "specialities.subject", "specialities.grades"
     })
     Optional<Teacher> findById(Long id);
 

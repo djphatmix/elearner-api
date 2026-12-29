@@ -21,6 +21,7 @@ import ls.co.elearner.quiz.dto.QuizQuestionData;
 import ls.co.elearner.quiz.entity.PractiseQuiz;
 import ls.co.elearner.quiz.repository.PractiseQuizRepository;
 import ls.co.elearner.subject.entity.Subject;
+import ls.co.elearner.subject.entity.SubjectTopic;
 import ls.co.elearner.subject.repository.SubjectRepository;
 import ls.co.elearner.timetable.repository.TimetableEntryRepository;
 import ls.co.elearner.utils.IngestInputs;
@@ -50,6 +51,10 @@ public class PractiseQuizServiceImpl implements PractiseQuizService {
     private static final Set<String> DIFFICULTIES = Set.of("simple", "moderate", "advanced");
     private static final int MAX_TOPICS = 10;
     private static final int MAX_RETRIEVED_CHUNKS = 40;
+    private static final String GENERAL_KNOWLEDGE_SYSTEM_PROMPT = QuizServiceImpl.QUIZ_WRITER_SYSTEM_PROMPT
+            + "\n\nNo teacher material is available. Write questions from your general knowledge of the Lesotho "
+            + "curriculum, pitched at the stated grade level and confined to the stated topics. "
+            + "Do not refuse, and do not return an empty list.";
 
     private final LearnerRepository learnerRepository;
     private final SubjectRepository subjectRepository;
@@ -93,7 +98,7 @@ public class PractiseQuizServiceImpl implements PractiseQuizService {
     public List<String> listTopics(Long profileId, Long subjectId) {
         Grade grade = gradeOf(requireLearner(profileId));
         Subject subject = requireEligibleSubject(grade, subjectId);
-        return knowledgeBaseService.listTopics(schoolIdOf(grade), String.valueOf(grade.getId()), String.valueOf(subject.getId()));
+        return topicNamesFor(subject, grade);
     }
 
     @Override
@@ -113,11 +118,11 @@ public class PractiseQuizServiceImpl implements PractiseQuizService {
         }
         int count = request.questionCount();
 
+        List<String> available = topicNamesFor(subject, grade);
+        List<String> topics = new ArrayList<>();
         String schoolId = schoolIdOf(grade);
         String gradeId = String.valueOf(grade.getId());
         String subjectId = String.valueOf(subject.getId());
-        List<String> available = knowledgeBaseService.listTopics(schoolId, gradeId, subjectId);
-        List<String> topics = new ArrayList<>();
         for (String raw : request.topics()) {
             String cleaned = IngestInputs.cleanTopicName(raw);
             String match = available.stream().filter(topic -> topic.equalsIgnoreCase(cleaned)).findFirst()
@@ -137,20 +142,28 @@ public class PractiseQuizServiceImpl implements PractiseQuizService {
                 chunks.putIfAbsent(chunk.noteId(), chunk);
             }
         }
-        if (chunks.isEmpty()) {
-            throw new ApiException("Nothing has been ingested yet for these topics", HttpStatus.BAD_REQUEST);
+        boolean generalKnowledge = chunks.isEmpty();
+        String userPrompt;
+        if (generalKnowledge) {
+            userPrompt = "No teacher study material has been uploaded for these topics. Write " + count
+                    + " multiple choice questions from general knowledge of the Lesotho curriculum for "
+                    + grade.getName() + " " + subject.getName() + ".\n"
+                    + "Every question must be pitched at the level expected of " + grade.getName()
+                    + " learners and must NOT be easier than that grade.\n"
+                    + "Every question must be at the \"" + difficulty + "\" difficulty level.\n"
+                    + "Topics (questions must stay strictly within these): " + String.join(", ", topics);
+        } else {
+            String material = chunks.values().stream()
+                    .map(chunk -> "Source: " + chunk.title() + (chunk.topic() == null || chunk.topic().isBlank() ? "" : " (" + chunk.topic() + ")")
+                            + "\n" + chunk.text())
+                    .collect(Collectors.joining("\n\n---\n\n"));
+            userPrompt = "Write " + count + " multiple choice questions for a learner practising on their own.\n"
+                    + "Every question must be at the \"" + difficulty + "\" difficulty level.\n"
+                    + "Topics: " + String.join(", ", topics) + "\n\nMaterial:\n" + material;
         }
 
-        String material = chunks.values().stream()
-                .map(chunk -> "Source: " + chunk.title() + (chunk.topic() == null || chunk.topic().isBlank() ? "" : " (" + chunk.topic() + ")")
-                        + "\n" + chunk.text())
-                .collect(Collectors.joining("\n\n---\n\n"));
-        String userPrompt = "Write " + count + " multiple choice questions for a learner practising on their own.\n"
-                + "Every question must be at the \"" + difficulty + "\" difficulty level.\n"
-                + "Topics: " + String.join(", ", topics) + "\n\nMaterial:\n" + material;
-
         List<QuizQuestionData> questions = chatClient.prompt()
-                .system(QuizServiceImpl.QUIZ_WRITER_SYSTEM_PROMPT)
+                .system(generalKnowledge ? GENERAL_KNOWLEDGE_SYSTEM_PROMPT : QuizServiceImpl.QUIZ_WRITER_SYSTEM_PROMPT)
                 .user(userPrompt)
                 .call()
                 .entity(new ParameterizedTypeReference<List<QuizQuestionData>>() {
@@ -184,7 +197,7 @@ public class PractiseQuizServiceImpl implements PractiseQuizService {
         practise.setAnswers(new ArrayList<>(Collections.nCopies(valid.size(), null)));
         practise.setDurationsMs(new ArrayList<>(Collections.nCopies(valid.size(), 0L)));
         practise.setQuestions(valid);
-        return new AttemptStartResponse(practiseQuizRepository.save(practise).getId());
+        return new AttemptStartResponse(practiseQuizRepository.save(practise).getId(), generalKnowledge, grade.getName());
     }
 
     @Override
@@ -196,7 +209,9 @@ public class PractiseQuizServiceImpl implements PractiseQuizService {
                         practise.getTopics(), practise.getDifficulty(), practise.getQuestionCount(),
                         practise.getStartedAt().toString(),
                         practise.getCompletedAt() == null ? null : practise.getCompletedAt().toString(),
-                        practise.getCompletedAt() == null ? null : scoreOf(practise).percent()))
+                        practise.getCompletedAt() == null ? null : scoreOf(practise).percent(),
+                        practise.getCompletedAt() != null && practise.getResultsViewedAt() == null,
+                        practise.getCompletedAt() == null))
                 .toList();
     }
 
@@ -205,6 +220,9 @@ public class PractiseQuizServiceImpl implements PractiseQuizService {
     public Object getAttempt(Long profileId, Long practiseQuizId) {
         PractiseQuiz practise = requireOwn(requireLearner(profileId), practiseQuizId);
         if (practise.getCompletedAt() != null) {
+            if (practise.getResultsViewedAt() == null) {
+                practise.setResultsViewedAt(Instant.now());
+            }
             return resultOf(practise);
         }
         List<LearnerQuestionData> questions = practise.getQuestions().stream()
@@ -213,6 +231,39 @@ public class PractiseQuizServiceImpl implements PractiseQuizService {
         return new AttemptInProgressResponse("IN_PROGRESS", practise.getId(), null, practise.getGrade().getName(),
                 practise.getSubject().getName(), String.join(", ", practise.getTopics()), practise.getStartedAt().toString(),
                 questions, practise.getCurrentIndex(), practise.getAnswers(), practise.getDurationsMs());
+    }
+
+    @Override
+    @Transactional
+    public AttemptStartResponse retake(Long profileId, Long practiseQuizId) {
+        Learner learner = requireLearner(profileId);
+        learnerRepository.findByIdForUpdate(learner.getId());
+        PractiseQuiz source = requireOwn(learner, practiseQuizId);
+        if (practiseQuizRepository.existsByLearnerIdAndCompletedAtIsNull(learner.getId())) {
+            throw new ApiException("You already have a quiz in progress. Finish it before starting another.", HttpStatus.CONFLICT);
+        }
+        if (source.getCompletedAt() == null) {
+            throw new ApiException("Finish this quiz before retaking it", HttpStatus.BAD_REQUEST);
+        }
+        if (source.getResultsViewedAt() != null) {
+            throw new ApiException("You have already viewed the results, so this quiz cannot be retaken", HttpStatus.CONFLICT);
+        }
+        Instant now = Instant.now();
+        PractiseQuiz retake = new PractiseQuiz();
+        retake.setLearner(source.getLearner());
+        retake.setGroup(source.getGroup());
+        retake.setGrade(source.getGrade());
+        retake.setSubject(source.getSubject());
+        retake.setTopics(new ArrayList<>(source.getTopics()));
+        retake.setDifficulty(source.getDifficulty());
+        retake.setQuestionCount(source.getQuestionCount());
+        retake.setStartedAt(now);
+        retake.setUpdatedAt(now);
+        retake.setCurrentIndex(0);
+        retake.setAnswers(new ArrayList<>(Collections.nCopies(source.getQuestions().size(), null)));
+        retake.setDurationsMs(new ArrayList<>(Collections.nCopies(source.getQuestions().size(), 0L)));
+        retake.setQuestions(new ArrayList<>(source.getQuestions()));
+        return new AttemptStartResponse(practiseQuizRepository.save(retake).getId());
     }
 
     @Override
@@ -268,6 +319,14 @@ public class PractiseQuizServiceImpl implements PractiseQuizService {
         assessmentRepository.findByGroupIdOrderByDueDateAscIdAsc(group.getId())
                 .forEach(assessment -> ids.add(assessment.getSubject().getId()));
         return ids;
+    }
+
+    private List<String> topicNamesFor(Subject subject, Grade grade) {
+        return subject.getTopics().stream()
+                .filter(topic -> topic.getGrade() != null && grade.getId().equals(topic.getGrade().getId()))
+                .map(SubjectTopic::getName)
+                .sorted()
+                .toList();
     }
 
     private Subject requireEligibleSubject(Grade grade, Long subjectId) {
@@ -354,6 +413,7 @@ public class PractiseQuizServiceImpl implements PractiseQuizService {
         return new AttemptResultResponse("COMPLETED", practise.getId(), null, practise.getGrade().getName(),
                 practise.getSubject().getName(), String.join(", ", practise.getTopics()), 1,
                 practise.getStartedAt().toString(), completedAt.toString(), score.correct(), score.answered(),
-                score.total(), score.percent(), score.totalMs(), score.averageMs(), slowest, byDifficulty, rows);
+                score.total(), score.percent(), score.totalMs(), score.averageMs(), slowest, byDifficulty, rows,
+                practise.getResultsViewedAt() == null);
     }
 }

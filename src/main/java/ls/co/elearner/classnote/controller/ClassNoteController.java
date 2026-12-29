@@ -6,6 +6,8 @@ import ls.co.elearner.classnote.dto.ClassNoteResponse;
 import ls.co.elearner.classnote.dto.CreateClassNoteRequest;
 import ls.co.elearner.classnote.dto.NoteSubjectResponse;
 import ls.co.elearner.classnote.dto.UpdateNoteIndexStatusRequest;
+import ls.co.elearner.classnote.dto.UploadUrlRequest;
+import ls.co.elearner.classnote.dto.UploadUrlResponse;
 import ls.co.elearner.classnote.service.ClassNoteService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -37,6 +39,12 @@ public class ClassNoteController {
     public ClassNoteResponse create(@PathVariable Long profileId,
                                     @Valid @RequestBody CreateClassNoteRequest request) {
         return classNoteService.create(profileId, AuthContext.get(), request);
+    }
+
+    @PostMapping("/upload-url")
+    public UploadUrlResponse uploadUrl(@PathVariable Long profileId,
+                                       @RequestBody UploadUrlRequest request) {
+        return classNoteService.uploadUrl(profileId, AuthContext.get(), request);
     }
 
     @PutMapping("/{noteId}")

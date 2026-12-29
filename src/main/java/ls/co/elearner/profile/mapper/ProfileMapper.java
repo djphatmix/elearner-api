@@ -49,6 +49,8 @@ public final class ProfileMapper {
         profile.setLastName(createTeacherRequest.lastName());
         profile.setContactNumber(createTeacherRequest.contactNumber());
         profile.setEmailAddress(createTeacherRequest.emailAddress().toLowerCase());
+        profile.setIdentificationType(createTeacherRequest.identificationType());
+        profile.setIdentificationNumber(createTeacherRequest.identificationNumber());
         profile.setRole(Role.TEACHER);
         profile.setStatus(AccountStatus.PENDING);
         profile.setCreatedAt(Instant.now());
@@ -56,13 +58,15 @@ public final class ProfileMapper {
         return profile;
     }
 
-    public static Profile toProfile(CreateLearnerRequest createLearnerRequest, Account account) {
+    public static Profile toProfile(CreateLearnerRequest createLearnerRequest, Account account, String emailAddress) {
         Profile profile = new Profile();
         profile.setAccount(account);
         profile.setFirstName(createLearnerRequest.firstName());
         profile.setLastName(createLearnerRequest.lastName());
         profile.setContactNumber(createLearnerRequest.contactNumber());
-        profile.setEmailAddress(createLearnerRequest.emailAddress().toLowerCase());
+        profile.setEmailAddress(emailAddress.toLowerCase());
+        profile.setIdentificationType(createLearnerRequest.identificationType());
+        profile.setIdentificationNumber(createLearnerRequest.identificationNumber());
         profile.setRole(Role.LEARNER);
         profile.setStatus(AccountStatus.ACTIVE);
         profile.setCreatedAt(Instant.now());
@@ -90,6 +94,8 @@ public final class ProfileMapper {
         profile.setLastName(firstAdministratorRequest.lastName());
         profile.setContactNumber(firstAdministratorRequest.contactNumber());
         profile.setEmailAddress(normalisedEmailAddress);
+        profile.setIdentificationType(firstAdministratorRequest.identificationType());
+        profile.setIdentificationNumber(firstAdministratorRequest.identificationNumber());
         profile.setDateOfBirth(dateOfBirth);
         profile.setRole(role);
         profile.setStatus(role == Role.LEARNER ? AccountStatus.ACTIVE : AccountStatus.PENDING);

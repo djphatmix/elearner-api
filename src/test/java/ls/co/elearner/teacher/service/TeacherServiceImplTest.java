@@ -1,6 +1,7 @@
 package ls.co.elearner.teacher.service;
 
 import ls.co.elearner.account.entity.Account;
+import ls.co.elearner.profile.enums.IdentificationType;
 import ls.co.elearner.assessment.service.AssessmentService;
 import ls.co.elearner.auth.security.AuthenticatedUser;
 import ls.co.elearner.grade.entity.Group;
@@ -20,7 +21,7 @@ import ls.co.elearner.teacher.dto.CreateTeacherRequest;
 import ls.co.elearner.teacher.dto.TeacherQualificationDto;
 import ls.co.elearner.teacher.dto.UpdateTeacherRequest;
 import ls.co.elearner.teacher.entity.Teacher;
-import ls.co.elearner.teacher.entity.TeacherClassAssignment;
+import ls.co.elearner.teacher.model.TeacherClass;
 import ls.co.elearner.teacher.entity.TeacherQualification;
 import ls.co.elearner.teacher.repository.TeacherRepository;
 import org.junit.jupiter.api.Test;
@@ -125,12 +126,12 @@ class TeacherServiceImplTest {
                 .thenReturn(List.of(mondayLesson, tuesdayLesson));
         AuthenticatedUser caller = new AuthenticatedUser(18L, 4L, "t@x.test", Role.TEACHER);
 
-        List<TeacherClassAssignment> assignments = teacherService.getOwnClassAssignments(18L, caller);
+        List<TeacherClass> classes = teacherService.getOwnClassAssignments(18L, caller);
 
-        assertEquals(1, assignments.size());
-        assertSame(group, assignments.get(0).getGroup());
-        assertSame(subject, assignments.get(0).getSubject());
-        assertSame(teacher, assignments.get(0).getTeacher());
+        assertEquals(1, classes.size());
+        assertSame(group, classes.get(0).group());
+        assertSame(subject, classes.get(0).subject());
+        assertSame(teacher, classes.get(0).teacher());
     }
 
     @Test
@@ -161,7 +162,8 @@ class TeacherServiceImplTest {
                 .when(profileService).checkIfEmailAddressAlreadyExists("teacher@school.test");
 
         CreateTeacherRequest request = new CreateTeacherRequest(
-                1L, "Jane", "Doe", "teacher@school.test", "0821234567");
+                1L, "Jane", "Doe", "teacher@school.test", "0821234567",
+                IdentificationType.ID, "9001015800088");
 
         ApiException exception = assertThrows(ApiException.class,
                 () -> teacherService.addTeacher(request));

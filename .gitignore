@@ -49,3 +49,6 @@ HELP.md
 # OS files
 .DS_Store
 Thumbs.db
+
+# Syllabus documents
+syllabus/

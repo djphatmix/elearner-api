@@ -38,7 +38,7 @@ class TeacherControllerTest {
 
     private static final String VALID_CREATE_BODY = """
             {"accountId":1,"firstName":"Thandi","lastName":"Mokoena",
-             "emailAddress":"thandi@school.test","contactNumber":"0821234567"}
+             "emailAddress":"thandi@school.test","identificationType":"ID","identificationNumber":"9001015800088","contactNumber":"0821234567"}
             """;
 
     @Autowired

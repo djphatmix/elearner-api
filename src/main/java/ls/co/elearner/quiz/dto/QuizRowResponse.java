@@ -20,5 +20,7 @@ public record QuizRowResponse(
         long openAttempts,
         int revision,
         Instant updatedAt,
-        String updatedByName) {
+        String updatedByName,
+        /** Pushed quizzes allow a retake only when this is true. */
+        boolean allowMultipleAttempts) {
 }

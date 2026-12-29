@@ -7,6 +7,7 @@ public record GradeResponse(
         Long accountId,
         String name,
         boolean multiGrouped,
+        Integer gradeLevel,
         List<GroupResponse> groups
 ) {
 }

@@ -1,6 +1,7 @@
 package ls.co.elearner.assessment.controller;
 
 import ls.co.elearner.assessment.dto.LearnerAttendanceResponse;
+import ls.co.elearner.assessment.dto.RecentAttendanceResponse;
 import ls.co.elearner.assessment.service.LearnerAttendanceService;
 import ls.co.elearner.auth.security.AuthContext;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -29,5 +30,13 @@ public class LearnerAttendanceController {
                                                    @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                                    @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         return learnerAttendanceService.getAttendance(AuthContext.get(), accountId, learnerId, subjectId, from, to);
+    }
+
+    @GetMapping("/recent")
+    public RecentAttendanceResponse getRecentAttendance(@PathVariable Long learnerId,
+                                                        @RequestParam Long accountId,
+                                                        @RequestParam(required = false) Long subjectId,
+                                                        @RequestParam(defaultValue = "10") int days) {
+        return learnerAttendanceService.getRecentAttendance(AuthContext.get(), accountId, learnerId, subjectId, days);
     }
 }

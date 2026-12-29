@@ -22,6 +22,8 @@ public interface ProfileService {
 
     void checkIfEmailAddressAlreadyExists(String emailAddress);
 
+    void checkIfIdentificationNumberAlreadyExists(Long accountId, String identificationNumber);
+
     Profile saveProfile(Profile profile);
 
     void deleteProfile(Profile profile);

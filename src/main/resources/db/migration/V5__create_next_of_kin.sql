@@ -10,6 +10,10 @@ CREATE TABLE next_of_kin (
     alternate_contact_number    VARCHAR(40),
     email_address               VARCHAR(120),
     address                     VARCHAR(255),
+    created_at                  TIMESTAMP(6) WITH TIME ZONE NOT NULL,
+    updated_at                  TIMESTAMP(6) WITH TIME ZONE NOT NULL,
+    created_by                  VARCHAR(255),
+    last_modified_by            VARCHAR(255),
     CONSTRAINT fk_next_of_kin_learner FOREIGN KEY (learner_id) REFERENCES learner (id)
 );
 

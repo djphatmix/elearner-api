@@ -5,6 +5,7 @@ import ls.co.elearner.knowledgebase.util.TextExtractor;
 import ls.co.elearner.note.dto.IngestNoteRequest;
 import ls.co.elearner.note.dto.SearchRequest;
 import ls.co.elearner.note.dto.TopicRename;
+import ls.co.elearner.storage.AwsS3Service;
 import ls.co.elearner.utils.IngestInputs;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -14,7 +15,6 @@ import org.springframework.ai.vectorstore.filter.Filter;
 import org.springframework.ai.vectorstore.filter.FilterExpressionBuilder;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -60,9 +60,11 @@ public class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
     private static final String META_AUTHOR_NAME = "authorName";
 
     private final VectorStore vectorStore;
+    private final AwsS3Service awsS3Service;
 
-    public KnowledgeBaseServiceImpl(VectorStore vectorStore) {
+    public KnowledgeBaseServiceImpl(VectorStore vectorStore, AwsS3Service awsS3Service) {
         this.vectorStore = vectorStore;
+        this.awsS3Service = awsS3Service;
     }
 
     @Override
@@ -71,10 +73,11 @@ public class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
         String noteBodyText = ingestNoteRequest.body() == null ? "" : ingestNoteRequest.body().strip();
         StringBuilder combinedText = new StringBuilder(noteBodyText);
 
-        MultipartFile uploadedFile = ingestNoteRequest.file();
-        if (uploadedFile != null && !uploadedFile.isEmpty()) {
-            String extension = TextExtractor.extensionOf(uploadedFile);
-            String extractedText = TextExtractor.extract(uploadedFile, extension).strip();
+        String attachmentKey = ingestNoteRequest.attachmentKey();
+        if (attachmentKey != null && !attachmentKey.isBlank()) {
+            String extension = TextExtractor.extensionOf(ingestNoteRequest.attachmentName());
+            byte[] fileBytes = awsS3Service.readBytes(attachmentKey);
+            String extractedText = TextExtractor.extract(fileBytes, extension).strip();
             if (extractedText.isEmpty()) {
                 warnings.add("The uploaded file had no text that could be read");
             } else {

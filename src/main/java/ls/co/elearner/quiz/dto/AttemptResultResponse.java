@@ -24,7 +24,9 @@ public record AttemptResultResponse(
         Slowest slowest,
         /** Only difficulties the quiz has questions for; empty for older quizzes with no ratings. */
         List<DifficultyStatResponse> byDifficulty,
-        List<AttemptResultQuestionResponse> questions) {
+        List<AttemptResultQuestionResponse> questions,
+        /** True for a practise quiz whose results have not been viewed yet; always false for teacher quizzes. */
+        boolean retakeAllowed) {
 
     public record Slowest(int number, long durationMs) {
     }

@@ -22,6 +22,8 @@ public interface PractiseQuizService {
 
     Object getAttempt(Long profileId, Long practiseQuizId);
 
+    AttemptStartResponse retake(Long profileId, Long practiseQuizId);
+
 
     void saveProgress(Long profileId, Long practiseQuizId, AttemptProgressRequest request);
 

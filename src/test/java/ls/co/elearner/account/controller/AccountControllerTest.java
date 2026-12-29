@@ -30,7 +30,7 @@ class AccountControllerTest {
 
     private static final String VALID_BODY = """
             {
-              "administrator": {"firstName": "Jane", "lastName": "Dlamini", "contactNumber": "", "emailAddress": "jane@school.test"},
+              "administrator": {"firstName": "Jane", "lastName": "Dlamini", "identificationType": "ID", "identificationNumber": "9001015800088", "contactNumber": "+26650000000", "emailAddress": "jane@school.test"},
               "school": {"name": "Riverside Primary", "type": "PRIMARY"}
             }
             """;

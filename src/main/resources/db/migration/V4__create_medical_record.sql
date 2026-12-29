@@ -12,7 +12,10 @@ CREATE TABLE medical_record (
     doctor_contact_number   VARCHAR(40),
     medical_aid_scheme      VARCHAR(120),
     medical_aid_number      VARCHAR(60),
+    created_at              TIMESTAMP(6) WITH TIME ZONE NOT NULL,
     updated_at              TIMESTAMP(6) WITH TIME ZONE NOT NULL,
+    created_by              VARCHAR(255),
+    last_modified_by        VARCHAR(255),
     CONSTRAINT uk_medical_record_learner UNIQUE (learner_id),
     CONSTRAINT fk_medical_record_learner FOREIGN KEY (learner_id) REFERENCES learner (id)
 );

@@ -436,8 +436,7 @@ public class FeedbackAiAssistServiceImpl implements FeedbackAiAssistService {
             case SUPER_ADMIN, ADMIN -> { }
             case TEACHER -> {
                 Long groupId = learner.getGroup() == null ? null : learner.getGroup().getId();
-                // Same derivation as AcademicFeedbackServiceImpl.assertTeacherTeachesLearner: a teacher's
-                // classes come from their timetable lessons, not the unmaintained teacher_class_assignment table.
+                // Same timetable-based derivation as AcademicFeedbackServiceImpl.assertTeacherTeachesLearner.
                 if (groupId == null || !timetableEntryRepository.existsByTeacherProfileIdAndGroupId(user.profileId(), groupId)) {
                     throw new ApiException("You can only generate feedback for learners in your classes", HttpStatus.FORBIDDEN);
                 }

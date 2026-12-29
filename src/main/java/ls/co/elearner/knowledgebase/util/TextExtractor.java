@@ -9,7 +9,6 @@ import org.apache.poi.hwpf.extractor.WordExtractor;
 import org.apache.poi.xwpf.extractor.XWPFWordExtractor;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.multipart.MultipartFile;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -22,17 +21,16 @@ public final class TextExtractor {
     private TextExtractor() {
     }
 
-    /** The extension (lower case, no dot) of the file's own name, or "" when it has none. */
-    public static String extensionOf(MultipartFile file) {
-        String name = file.getOriginalFilename() == null ? "" : file.getOriginalFilename();
+    /** The extension (lower case, no dot) of a file name, or "" when it has none. */
+    public static String extensionOf(String fileName) {
+        String name = fileName == null ? "" : fileName;
         int lastDot = name.lastIndexOf('.');
         return lastDot < 0 ? "" : name.substring(lastDot + 1).toLowerCase(Locale.ROOT);
     }
 
-    /** The file's text, or "" when a PDF has none (such as a scanned, image-only page). */
-    public static String extract(MultipartFile file, String extension) {
+    /** The text of the file's bytes, or "" when a PDF has none (such as a scanned, image-only page). */
+    public static String extract(byte[] bytes, String extension) {
         try {
-            byte[] bytes = file.getBytes();
             return switch (extension) {
                 case "txt" -> new String(bytes, StandardCharsets.UTF_8);
                 case "pdf" -> extractPdf(bytes);

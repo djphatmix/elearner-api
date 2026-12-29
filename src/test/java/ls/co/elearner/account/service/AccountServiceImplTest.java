@@ -1,6 +1,7 @@
 package ls.co.elearner.account.service;
 
 import ls.co.elearner.account.dto.AccountDetailsRequest;
+import ls.co.elearner.profile.enums.IdentificationType;
 import ls.co.elearner.account.dto.AccountDetailResponse;
 import ls.co.elearner.account.dto.CreateAccountRequest;
 import ls.co.elearner.account.dto.FirstAdministratorRequest;
@@ -93,7 +94,7 @@ class AccountServiceImplTest {
 
     private static CreateAccountRequest request(String firstName, String lastName, String email, String accountName, String accountEmail) {
         return new CreateAccountRequest(
-                new FirstAdministratorRequest(firstName, lastName, "", email),
+                new FirstAdministratorRequest(firstName, lastName, "", email, IdentificationType.ID, "9001015800088"),
                 new AccountDetailsRequest(accountName, AccountType.PRIMARY, "", accountEmail, "", "", "", "", "", ""));
     }
 }

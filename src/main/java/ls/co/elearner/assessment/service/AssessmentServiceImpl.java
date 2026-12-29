@@ -19,14 +19,17 @@ import ls.co.elearner.grade.entity.Group;
 import ls.co.elearner.grade.repository.GroupRepository;
 import ls.co.elearner.learner.entity.Learner;
 import ls.co.elearner.learner.repository.LearnerRepository;
+import ls.co.elearner.medicalrecord.repository.MedicalRecordRepository;
 import ls.co.elearner.profile.enums.Role;
 import ls.co.elearner.subject.entity.Subject;
 import ls.co.elearner.subject.repository.SubjectRepository;
 import ls.co.elearner.teacher.entity.Teacher;
 import ls.co.elearner.teacher.repository.TeacherRepository;
+import ls.co.elearner.term.repository.TermRepository;
 import ls.co.elearner.timetable.entity.TimetableEntry;
 import ls.co.elearner.timetable.repository.TimetableEntryRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,6 +40,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -64,12 +68,14 @@ public class AssessmentServiceImpl implements AssessmentService {
     private static final BigDecimal ZERO_WEIGHT = BigDecimal.ZERO;
 
     private final TeacherRepository teacherRepository;
+    private final TermRepository termRepository;
     private final TimetableEntryRepository timetableEntryRepository;
     private final AssessmentRepository assessmentRepository;
     private final AssessmentMarkRepository assessmentMarkRepository;
     private final LearnerRepository learnerRepository;
     private final SubjectRepository subjectRepository;
     private final GroupRepository groupRepository;
+    private final MedicalRecordRepository medicalRecordRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -91,8 +97,13 @@ public class AssessmentServiceImpl implements AssessmentService {
         AssessmentKind kind = parseKind(request.kind());
         AssessmentCategory category = parseCategory(kind, request.category());
         requireTeachesSubject(profileId, groupId, request.subjectId());
-        LocalDate assignedDate = LocalDate.now();
+        LocalDate today = LocalDate.now();
+        LocalDate assignedDate = request.assignedDate() == null ? today : request.assignedDate();
+        if (assignedDate.isAfter(today)) {
+            throw new ApiException("Effective date cannot be in the future", HttpStatus.BAD_REQUEST);
+        }
         requireValidDates(request, assignedDate);
+        requireWithinSchoolYear(accountId, assignedDate, today);
 
         Group group = groupRepository.findByIdAndGradeAccountId(groupId, accountId)
                 .orElseThrow(() -> new ApiException("Class not found", HttpStatus.NOT_FOUND));
@@ -121,7 +132,14 @@ public class AssessmentServiceImpl implements AssessmentService {
         Assessment assessment = requireOwnedAssessment(id, accountId);
         Long groupId = assessment.getGroup().getId();
         requireTeachesSubject(profileId, groupId, request.subjectId());
-        requireValidDates(request, assessment.getAssignedDate());
+        LocalDate assignedDate = request.assignedDate() != null ? request.assignedDate() : assessment.getAssignedDate();
+        if (assignedDate.isAfter(LocalDate.now())) {
+            throw new ApiException("The effective date cannot be in the future", HttpStatus.BAD_REQUEST);
+        }
+        requireValidDates(request, assignedDate);
+        if (!assignedDate.equals(assessment.getAssignedDate())) {
+            requireWithinSchoolYear(accountId, assignedDate, LocalDate.now());
+        }
         AssessmentKind kind = parseKind(request.kind());
         AssessmentCategory category = parseCategory(kind, request.category());
 
@@ -140,6 +158,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         assessment.setCategory(category);
         assessment.setTitle(request.title().trim());
         assessment.setDescription(request.description());
+        assessment.setAssignedDate(assignedDate);
         assessment.setDueDate(request.dueDate());
         assessment.setMaxScore(request.maxScore());
         assessment = assessmentRepository.save(assessment);
@@ -228,10 +247,27 @@ public class AssessmentServiceImpl implements AssessmentService {
         requireTeachesSubject(profileId, groupId, subjectId);
         Subject subject = subjectRepository.findByIdAndAccountId(subjectId, accountId)
                 .orElseThrow(() -> new ApiException("Subject not found", HttpStatus.NOT_FOUND));
-        return buildPerformance(accountId, groupId, subject);
+        return buildPerformance(accountId, groupId, subject, null, null);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PerformanceResponse getTermPerformance(Long profileId, Long groupId, Long subjectId,
+                                                  LocalDate from, LocalDate to, AuthenticatedUser caller) {
+        Teacher teacher = requireAccessibleTeacher(profileId, caller);
+        Long accountId = teacher.getProfile().getAccount().getId();
+        requireTeachesSubject(profileId, groupId, subjectId);
+        Subject subject = subjectRepository.findByIdAndAccountId(subjectId, accountId)
+                .orElseThrow(() -> new ApiException("Subject not found", HttpStatus.NOT_FOUND));
+        return buildPerformance(accountId, groupId, subject, from, to);
     }
 
     private PerformanceResponse buildPerformance(Long accountId, Long groupId, Subject subject) {
+        return buildPerformance(accountId, groupId, subject, null, null);
+    }
+
+    private PerformanceResponse buildPerformance(Long accountId, Long groupId, Subject subject,
+                                                 LocalDate from, LocalDate to) {
         EnumMap<AssessmentKind, BigDecimal> rawWeights = new EnumMap<>(AssessmentKind.class);
         boolean usingDefault;
         BigDecimal aw = subject.getAssignmentWeight();
@@ -256,6 +292,13 @@ public class AssessmentServiceImpl implements AssessmentService {
         BigDecimal totalWeight = rawWeights.values().stream().reduce(ZERO_WEIGHT, BigDecimal::add);
 
         List<Assessment> work = assessmentRepository.findByAccountIdAndGroupIdAndSubjectId(accountId, groupId, subject.getId());
+        if (from != null && to != null) {
+            work = work.stream()
+                    .filter(a -> a.getAssignedDate() != null
+                            && !a.getAssignedDate().isBefore(from)
+                            && !a.getAssignedDate().isAfter(to))
+                    .toList();
+        }
         List<Long> assessmentIds = work.stream().map(Assessment::getId).toList();
         Map<Long, List<AssessmentMark>> marksByAssessment = assessmentIds.isEmpty() ? Map.of() :
                 assessmentMarkRepository.findByAssessmentIdIn(assessmentIds).stream()
@@ -375,10 +418,14 @@ public class AssessmentServiceImpl implements AssessmentService {
                 if (!groupIds.contains(group.getId())) {
                     continue;
                 }
-                for (Learner learner : learnerRepository.findByGroupIdOrderByProfileFirstNameAscProfileLastNameAsc(group.getId())) {
+                List<Learner> learners = learnerRepository.findByGroupIdOrderByProfileFirstNameAscProfileLastNameAsc(group.getId());
+                Set<Long> withConditions = new HashSet<>(medicalRecordRepository.findLearnerIdsWithConditions(
+                        learners.stream().map(Learner::getId).toList()));
+                for (Learner learner : learners) {
                     rows.add(new TeacherLearnerRow(learner.getId(), group.getId(), gradeId, group.getName(),
                             group.getGrade().getName(), learner.getProfile().getFirstName(),
-                            learner.getProfile().getLastName(),
+                            learner.getProfile().getLastName(), learner.getStudentNumber(), learner.getGender(),
+                            learner.getDateOfBirth(), withConditions.contains(learner.getId()),
                             overallByLearner.get(learner.getId()), positions.get(learner.getId()),
                             positions.size()));
                 }
@@ -587,6 +634,23 @@ public class AssessmentServiceImpl implements AssessmentService {
     private void requireValidDates(AssessmentRequest request, LocalDate assignedDate) {
         if (request.dueDate().isBefore(assignedDate)) {
             throw new ApiException("Due date cannot be before the assigned date", HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    private void requireWithinSchoolYear(Long accountId, LocalDate assignedDate, LocalDate today) {
+        int year = today.getYear();
+        LocalDate endOfYear = LocalDate.of(year, 12, 31);
+        LocalDate lastTermEnd = termRepository.findByAccountIdAndYear(accountId, year, Sort.by("endDate"))
+                .stream()
+                .map(term -> term.getEndDate().toLocalDate())
+                .max(Comparator.naturalOrder())
+                .orElse(null);
+        if (lastTermEnd == null || today.isBefore(lastTermEnd) || today.isEqual(lastTermEnd)) {
+            return;
+        }
+        if (assignedDate.isAfter(lastTermEnd) || assignedDate.isAfter(endOfYear)) {
+            throw new ApiException("All " + year + " school terms have ended. Assessments cannot be added "
+                    + "with an effective date after " + lastTermEnd, HttpStatus.BAD_REQUEST);
         }
     }
 

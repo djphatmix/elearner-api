@@ -67,6 +67,9 @@ public class ClassNote {
     @Column(name = "attachment_data", columnDefinition = "TEXT")
     private String attachmentData;
 
+    @Column(name = "attachment_key", columnDefinition = "TEXT")
+    private String attachmentKey;
+
     @Column(name = "index_status", length = 10)
     private String indexStatus;
 

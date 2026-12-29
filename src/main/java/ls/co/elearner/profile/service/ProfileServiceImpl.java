@@ -60,6 +60,14 @@ public class ProfileServiceImpl implements ProfileService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public void checkIfIdentificationNumberAlreadyExists(Long accountId, String identificationNumber) {
+        if (profileRepository.existsByAccountIdAndIdentificationNumber(accountId, identificationNumber)) {
+            throw new ApiException("ID/passport number \"" + identificationNumber + "\" is already registered to another user", HttpStatus.CONFLICT);
+        }
+    }
+
+    @Override
     @Transactional
     public Profile saveProfile(Profile profile) {
         return profileRepository.save(profile);

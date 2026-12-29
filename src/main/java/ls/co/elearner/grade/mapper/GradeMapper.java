@@ -35,12 +35,12 @@ public final class GradeMapper {
                 .map(GradeMapper::toGroupResponse)
                 .toList();
         return new GradeResponse(grade.getId(), grade.getAccount().getId(), grade.getName(),
-                grade.isMultiGrouped(), groups);
+                grade.isMultiGrouped(), grade.getGradeLevel(), groups);
     }
 
     public static GradeListResponse toGradeListResponse(Grade grade, long learnerCount, long unallocatedLearners) {
         return new GradeListResponse(grade.getAccount().getId(), grade.getId(), grade.getName(),
-                grade.isMultiGrouped(), grade.getCreatedAt(), grade.getCreatedBy(), learnerCount, learnerCount, unallocatedLearners);
+                grade.isMultiGrouped(), grade.getGradeLevel(), grade.getCreatedAt(), grade.getCreatedBy(), learnerCount, learnerCount, unallocatedLearners);
     }
 
     public static GroupResponse toGroupResponse(Group group) {

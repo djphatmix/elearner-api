@@ -107,13 +107,18 @@ public class QuizAttemptServiceImpl implements QuizAttemptService {
     @Override
     @Transactional
     public AttemptStartResponse startAttempt(Long learnerProfileId, Long quizId) {
-        Learner learner = requireLearner(learnerProfileId);
+        Learner learner = lockLearner(learnerProfileId);
         var found = requirePublishedQuiz(learner, quizId);
         Quiz quiz = found.quiz();
         QuizAttempt open = quizAttemptRepository.findByQuizIdAndLearnerIdOrderByStartedAtDesc(quizId, learner.getId())
                 .stream().filter(a -> a.getCompletedAt() == null).findFirst().orElse(null);
         if (open != null) {
             return new AttemptStartResponse(open.getId());
+        }
+        if (!quiz.isAllowMultipleAttempts()
+                && quizAttemptRepository.findByQuizIdAndLearnerIdOrderByStartedAtDesc(quizId, learner.getId())
+                        .stream().anyMatch(a -> a.getCompletedAt() != null)) {
+            throw new ApiException("You have already completed this quiz", HttpStatus.CONFLICT);
         }
         Instant now = Instant.now();
         QuizAttempt attempt = new QuizAttempt();
@@ -178,6 +183,12 @@ public class QuizAttemptServiceImpl implements QuizAttemptService {
 
     private Learner requireLearner(Long learnerProfileId) {
         return learnerRepository.findByProfileId(learnerProfileId)
+                .orElseThrow(() -> new ApiException("Learner not found", HttpStatus.NOT_FOUND));
+    }
+
+    private Learner lockLearner(Long learnerProfileId) {
+        Long learnerId = requireLearner(learnerProfileId).getId();
+        return learnerRepository.findByIdForUpdate(learnerId)
                 .orElseThrow(() -> new ApiException("Learner not found", HttpStatus.NOT_FOUND));
     }
 
@@ -289,7 +300,7 @@ public class QuizAttemptServiceImpl implements QuizAttemptService {
         return new AttemptResultResponse("COMPLETED", attempt.getId(), quiz.getId(), quiz.getGrade().getName(),
                 quiz.getSubject().getName(), quiz.getTopic(), attemptNumber, attempt.getStartedAt().toString(),
                 completedAt.toString(), score.correct(), score.answered(), score.total(), score.percent(),
-                score.totalMs(), score.averageMs(), slowest, byDifficulty, questionRows);
+                score.totalMs(), score.averageMs(), slowest, byDifficulty, questionRows, false);
     }
 
     private static String fullName(Profile profile) {

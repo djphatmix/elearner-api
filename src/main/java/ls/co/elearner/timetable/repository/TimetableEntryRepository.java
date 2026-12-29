@@ -3,6 +3,8 @@ package ls.co.elearner.timetable.repository;
 import ls.co.elearner.timetable.entity.TimetableEntry;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
@@ -30,14 +32,19 @@ public interface TimetableEntryRepository extends JpaRepository<TimetableEntry, 
     @EntityGraph(attributePaths = {"group", "group.grade", "subject", "period"})
     List<TimetableEntry> findByTeacherProfileIdAndDayOfWeekOrderByPeriodStartTimeAsc(Long profileId, String dayOfWeek);
 
-    @EntityGraph(attributePaths = {"group", "group.grade", "subject", "period"})
-    List<TimetableEntry> findByGroupIdAndDayOfWeekOrderByPeriodStartTimeAsc(Long groupId, String dayOfWeek);
-
     boolean existsByTeacherProfileIdAndGroupIdAndSubjectId(Long profileId, Long groupId, Long subjectId);
 
     boolean existsByTeacherProfileIdAndGroupId(Long profileId, Long groupId);
 
     long countByGroupGradeAccountId(Long accountId);
+
+    @Query("select distinct t.teacher.id, t.group.id, t.subject.id from TimetableEntry t "
+            + "where t.group.grade.account.id = :accountId and t.teacher is not null")
+    List<Object[]> findDistinctTeachingAssignmentKeysByAccountId(@Param("accountId") Long accountId);
+
+    default long countDistinctTeachingAssignmentsByAccountId(Long accountId) {
+        return findDistinctTeachingAssignmentKeysByAccountId(accountId).size();
+    }
 
     boolean existsByTeacherIdAndYearAndDayOfWeekAndPeriodIdAndGroupIdNot(Long teacherId, Integer year, String dayOfWeek, Long periodId, Long groupId);
 }

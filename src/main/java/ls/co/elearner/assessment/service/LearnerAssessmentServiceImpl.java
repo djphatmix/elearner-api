@@ -18,12 +18,15 @@ import ls.co.elearner.learner.entity.Learner;
 import ls.co.elearner.learner.repository.LearnerRepository;
 import ls.co.elearner.profile.entity.Profile;
 import ls.co.elearner.quiz.dto.MyQuizRowResponse;
+import ls.co.elearner.quiz.entity.PractiseQuiz;
 import ls.co.elearner.quiz.entity.Quiz;
 import ls.co.elearner.quiz.entity.QuizAttempt;
 import ls.co.elearner.quiz.entity.QuizPublication;
+import ls.co.elearner.quiz.repository.PractiseQuizRepository;
 import ls.co.elearner.quiz.repository.QuizAttemptRepository;
 import ls.co.elearner.quiz.repository.QuizPublicationRepository;
 import ls.co.elearner.quiz.service.QuizAttemptState;
+import ls.co.elearner.quiz.service.QuizServiceImpl;
 import ls.co.elearner.subject.entity.Subject;
 import ls.co.elearner.timetable.entity.TimetableEntry;
 import ls.co.elearner.timetable.repository.TimetableEntryRepository;
@@ -53,12 +56,14 @@ import java.util.stream.Collectors;
 public class LearnerAssessmentServiceImpl implements LearnerAssessmentService {
 
     private static final BigDecimal HUNDRED = new BigDecimal("100");
+    private static final int QUIZ_AVERAGE_WINDOW = 15;
 
     private final LearnerRepository learnerRepository;
     private final AssessmentRepository assessmentRepository;
     private final AssessmentMarkRepository assessmentMarkRepository;
     private final QuizAttemptRepository quizAttemptRepository;
     private final QuizPublicationRepository quizPublicationRepository;
+    private final PractiseQuizRepository practiseQuizRepository;
     private final TimetableEntryRepository timetableEntryRepository;
     private final Clock clock;
 
@@ -67,6 +72,7 @@ public class LearnerAssessmentServiceImpl implements LearnerAssessmentService {
                                         AssessmentMarkRepository assessmentMarkRepository,
                                         QuizAttemptRepository quizAttemptRepository,
                                         QuizPublicationRepository quizPublicationRepository,
+                                        PractiseQuizRepository practiseQuizRepository,
                                         TimetableEntryRepository timetableEntryRepository,
                                         Clock clock) {
         this.learnerRepository = learnerRepository;
@@ -74,6 +80,7 @@ public class LearnerAssessmentServiceImpl implements LearnerAssessmentService {
         this.assessmentMarkRepository = assessmentMarkRepository;
         this.quizAttemptRepository = quizAttemptRepository;
         this.quizPublicationRepository = quizPublicationRepository;
+        this.practiseQuizRepository = practiseQuizRepository;
         this.timetableEntryRepository = timetableEntryRepository;
         this.clock = clock;
     }
@@ -81,10 +88,10 @@ public class LearnerAssessmentServiceImpl implements LearnerAssessmentService {
     @Override
     public LearnerDashboardResponse getLearnerDashboard(AuthenticatedUser caller, Long learnerId) {
         Learner learner = ownLearner(caller, learnerId);
+        BigDecimal quizAverage = selfStartedQuizAverage(learner);
         LearnerAssessmentsResponse assessments = getLearnerAssessments(caller, learnerId);
         if (learner.getGroup() == null) {
-            return new LearnerDashboardResponse(null, null, 0, List.of(), List.of(), List.of());
-
+            return new LearnerDashboardResponse(null, null, 0, quizAverage, List.of(), List.of(), List.of());
         }
         LocalDate today = LocalDate.now(clock);
 
@@ -109,8 +116,25 @@ public class LearnerAssessmentServiceImpl implements LearnerAssessmentService {
                         s.subjectId(), s.subjectName(), s.learnerAverage(), s.classAverage(), s.position(), s.classSize()))
                 .toList();
 
-        return new LearnerDashboardResponse(average, position, overall.size(),
+        return new LearnerDashboardResponse(average, position, overall.size(), quizAverage,
                 subjects, dueAssignments, upcomingWork);
+    }
+
+    /** Mean score of the learner's completed self-started quizzes, or null when there are none. */
+    private BigDecimal selfStartedQuizAverage(Learner learner) {
+        List<PractiseQuiz> completed = practiseQuizRepository.findByLearnerIdOrderByStartedAtDesc(learner.getId())
+                .stream()
+                .filter(q -> q.getCompletedAt() != null)
+                .limit(QUIZ_AVERAGE_WINDOW)
+                .toList();
+        if (completed.isEmpty()) {
+            return null;
+        }
+        long total = 0;
+        for (PractiseQuiz quiz : completed) {
+            total += QuizServiceImpl.scoreAnswers(quiz.getQuestions(), quiz.getAnswers(), quiz.getDurationsMs()).percent();
+        }
+        return round1(BigDecimal.valueOf(total).divide(BigDecimal.valueOf(completed.size()), 4, RoundingMode.HALF_UP));
     }
 
     private Map<Long, BigDecimal> overallAveragesFor(Learner learner) {

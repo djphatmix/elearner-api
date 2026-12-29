@@ -11,4 +11,6 @@ public interface PractiseQuizRepository extends JpaRepository<PractiseQuiz, Long
     Optional<PractiseQuiz> findByIdAndLearnerId(Long id, Long learnerId);
 
     List<PractiseQuiz> findByLearnerIdOrderByStartedAtDesc(Long learnerId);
+
+    boolean existsByLearnerIdAndCompletedAtIsNull(Long learnerId);
 }

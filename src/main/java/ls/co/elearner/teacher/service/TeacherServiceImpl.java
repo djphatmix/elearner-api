@@ -23,22 +23,26 @@ import ls.co.elearner.subject.entity.Subject;
 import ls.co.elearner.subject.repository.SubjectRepository;
 import ls.co.elearner.subject.service.SubjectService;
 import ls.co.elearner.teacher.dto.*;
+import ls.co.elearner.term.entity.Term;
+import ls.co.elearner.term.repository.TermRepository;
 import ls.co.elearner.teacher.entity.Teacher;
-import ls.co.elearner.teacher.entity.TeacherClassAssignment;
 import ls.co.elearner.teacher.entity.TeacherQualification;
 import ls.co.elearner.teacher.entity.TeacherSpeciality;
-import ls.co.elearner.teacher.repository.TeacherClassAssignmentRepository;
+import ls.co.elearner.teacher.model.TeacherClass;
 import ls.co.elearner.teacher.repository.TeacherRepository;
 import ls.co.elearner.timetable.entity.TimetableEntry;
 import ls.co.elearner.timetable.repository.TimetableEntryRepository;
 import ls.co.elearner.util.UpdateUtils;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -54,6 +58,8 @@ import ls.co.elearner.activity.service.ActivityService;
 @Service
 public class TeacherServiceImpl implements TeacherService {
 
+    private static final ZoneId FLAG_ZONE = ZoneId.systemDefault();
+
     private final TeacherRepository teacherRepository;
     private final ProfileService profileService;
     private final AccountService accountService;
@@ -61,12 +67,12 @@ public class TeacherServiceImpl implements TeacherService {
     private final GroupRepository groupRepository;
     private final SubjectRepository subjectRepository;
     private final SubjectService subjectService;
-    private final TeacherClassAssignmentRepository teacherClassAssignmentRepository;
     private final TimetableEntryRepository timetableEntryRepository;
     private final LearnerSlowFlagRepository learnerSlowFlagRepository;
     private final ActivityService activityService;
     private final ActivityActor activityActor;
     private final AssessmentService assessmentService;
+    private final TermRepository termRepository;
 
     public TeacherServiceImpl(TeacherRepository teacherRepository,
                               ProfileService profileService,
@@ -75,18 +81,18 @@ public class TeacherServiceImpl implements TeacherService {
                               GroupRepository groupRepository,
                               SubjectRepository subjectRepository,
                               SubjectService subjectService,
-                              TeacherClassAssignmentRepository teacherClassAssignmentRepository,
                               TimetableEntryRepository timetableEntryRepository,
                               LearnerSlowFlagRepository learnerSlowFlagRepository,
                               ActivityService activityService,
                               ActivityActor activityActor,
-                              AssessmentService assessmentService) {
+                              AssessmentService assessmentService,
+                              TermRepository termRepository) {
+        this.termRepository = termRepository;
         this.assessmentService = assessmentService;
         this.learnerSlowFlagRepository = learnerSlowFlagRepository;
         this.activityService = activityService;
         this.activityActor = activityActor;
         this.timetableEntryRepository = timetableEntryRepository;
-        this.teacherClassAssignmentRepository = teacherClassAssignmentRepository;
         this.subjectService = subjectService;
         this.teacherRepository = teacherRepository;
         this.profileService = profileService;
@@ -102,6 +108,7 @@ public class TeacherServiceImpl implements TeacherService {
         Account account = accountService.getAccount(createTeacherRequest.accountId());
 
         profileService.checkIfEmailAddressAlreadyExists(createTeacherRequest.emailAddress());
+        profileService.checkIfIdentificationNumberAlreadyExists(account.getId(), createTeacherRequest.identificationNumber());
 
         Profile profile = ProfileMapper.toProfile(createTeacherRequest, account);
         Teacher teacher = new Teacher();
@@ -220,27 +227,33 @@ public class TeacherServiceImpl implements TeacherService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<TeacherClassAssignment> getClassAssignments(Long teacherId) {
-        return List.copyOf(getTeacher(teacherId).getClassAssignments());
+    public List<TeacherClass> getOwnClassAssignments(Long profileId, AuthenticatedUser caller) {
+        Teacher teacher = requireAccessibleTeacher(profileId, caller);
+        // A teacher's classes come from their timetable lessons (class + subject), so any teacher who
+        // captured marks for a class is covered, including substitutes.
+        List<TimetableEntry> lessons = timetableEntryRepository.findByTeacherProfileIdOrderByPeriodStartTimeAsc(profileId);
+        Map<String, TeacherClass> byClassAndSubject = new LinkedHashMap<>();
+        for (TimetableEntry lesson : lessons) {
+            String key = lesson.getGroup().getId() + ":" + lesson.getSubject().getId();
+            byClassAndSubject.putIfAbsent(key, new TeacherClass(teacher, lesson.getGroup(), lesson.getSubject()));
+        }
+        return List.copyOf(byClassAndSubject.values());
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<TeacherClassAssignment> getOwnClassAssignments(Long profileId, AuthenticatedUser caller) {
-        Teacher teacher = requireAccessibleTeacher(profileId, caller);
-        // A teacher's classes come from their timetable lessons (class + subject), not a separately
-        // maintained assignment table: there is no screen to set that table, but every lesson is real.
-        List<TimetableEntry> lessons = timetableEntryRepository.findByTeacherProfileIdOrderByPeriodStartTimeAsc(profileId);
-        Map<String, TeacherClassAssignment> byClassAndSubject = new LinkedHashMap<>();
+    public List<TeacherClass> getClassesForTeacher(Long teacherId) {
+        Teacher teacher = getTeacher(teacherId);
+        return classesFromTimetable(teacher);
+    }
+
+    private List<TeacherClass> classesFromTimetable(Teacher teacher) {
+        List<TimetableEntry> lessons =
+                timetableEntryRepository.findByTeacherProfileIdOrderByPeriodStartTimeAsc(teacher.getProfile().getId());
+        Map<String, TeacherClass> byClassAndSubject = new LinkedHashMap<>();
         for (TimetableEntry lesson : lessons) {
             String key = lesson.getGroup().getId() + ":" + lesson.getSubject().getId();
-            byClassAndSubject.computeIfAbsent(key, ignored -> {
-                TeacherClassAssignment assignment = new TeacherClassAssignment();
-                assignment.setTeacher(teacher);
-                assignment.setGroup(lesson.getGroup());
-                assignment.setSubject(lesson.getSubject());
-                return assignment;
-            });
+            byClassAndSubject.putIfAbsent(key, new TeacherClass(teacher, lesson.getGroup(), lesson.getSubject()));
         }
         return List.copyOf(byClassAndSubject.values());
     }
@@ -250,6 +263,39 @@ public class TeacherServiceImpl implements TeacherService {
     public List<TimetableEntry> getOwnTimetable(Long profileId, AuthenticatedUser caller) {
         Teacher teacher = requireAccessibleTeacher(profileId, caller);
         return timetableEntryRepository.findByTeacherProfileIdOrderByPeriodStartTimeAsc(teacher.getProfile().getId());
+    }
+
+    private Term resolveReferenceTerm(Long accountId, LocalDate today) {
+        List<Term> terms = termRepository.findByAccountIdAndYear(accountId, today.getYear(),
+                Sort.by("startDate"));
+        Term current = terms.stream()
+                .filter(term -> !today.isBefore(term.getStartDate())
+                        && !today.isAfter(term.getEndDate().toLocalDate()))
+                .findFirst()
+                .orElse(null);
+        if (current != null) {
+            return current;
+        }
+        return terms.stream()
+                .filter(term -> term.getEndDate().toLocalDate().isBefore(today))
+                .reduce((previous, next) -> next)
+                .orElse(null);
+    }
+
+    private boolean isFlaggedInTerm(LearnerSlowFlag flag, Term term, boolean lastTermOfYear) {
+        LocalDate flaggedOn = flag.getCreatedAt().atZone(FLAG_ZONE).toLocalDate();
+        if (flaggedOn.isBefore(term.getStartDate())) {
+            return false;
+        }
+        return !flaggedOn.isAfter(term.getEndDate().toLocalDate()) || lastTermOfYear;
+    }
+
+    private boolean isLastTermOfYear(Long accountId, Term term) {
+        return termRepository.findByAccountIdAndYear(accountId, term.getYear(), Sort.by("startDate"))
+                .stream()
+                .reduce((previous, next) -> next)
+                .map(last -> last.getId().equals(term.getId()))
+                .orElse(false);
     }
 
     @Override
@@ -267,14 +313,24 @@ public class TeacherServiceImpl implements TeacherService {
             return List.of();
         }
 
+        LocalDate today = LocalDate.now(FLAG_ZONE);
+        Long accountId = teacher.getProfile().getAccount().getId();
+        Term referenceTerm = resolveReferenceTerm(accountId, today);
+        boolean referenceIsLastTerm = referenceTerm != null && isLastTermOfYear(accountId, referenceTerm);
+
         Map<String, PerformanceResponse> performanceByPair = new HashMap<>();
         List<SlowLearnerFlagResponse> rows = new ArrayList<>();
         for (LearnerSlowFlag flag : flags) {
+            if (referenceTerm != null && !isFlaggedInTerm(flag, referenceTerm, referenceIsLastTerm)) {
+                continue;
+            }
             Long groupId = flag.getLearner().getGroup().getId();
             Long subjectId = flag.getSubject().getId();
-            PerformanceResponse performance = performanceByPair.computeIfAbsent(
-                    groupId + ":" + subjectId,
-                    key -> assessmentService.getPerformance(teacher.getProfile().getId(), groupId, subjectId, caller));
+            String cacheKey = groupId + ":" + subjectId + ":" + (referenceTerm == null ? "all" : referenceTerm.getId());
+            PerformanceResponse performance = performanceByPair.computeIfAbsent(cacheKey, key -> referenceTerm == null
+                    ? assessmentService.getPerformance(teacher.getProfile().getId(), groupId, subjectId, caller)
+                    : assessmentService.getTermPerformance(teacher.getProfile().getId(), groupId, subjectId,
+                            referenceTerm.getStartDate(), referenceTerm.getEndDate().toLocalDate(), caller));
             BigDecimal classAverage = performance.classAverage() != null ? performance.classAverage().average() : null;
             Long learnerId = flag.getLearner().getId();
             BigDecimal learnerAverage = null;
@@ -368,35 +424,6 @@ public class TeacherServiceImpl implements TeacherService {
     }
 
 
-    @Override
-    @Transactional
-    public List<TeacherClassAssignment> replaceClassAssignments(Long teacherId,
-                                                                List<TeacherClassAssignmentRequest> requests) {
-        Teacher teacher = getTeacher(teacherId);
-        Long accountId = teacher.getProfile().getAccount().getId();
-
-        teacher.getClassAssignments().clear();
-        teacherRepository.flush();
-
-        for (TeacherClassAssignmentRequest request : requests) {
-            Group group = groupRepository.findByIdAndGradeAccountId(request.classId(), accountId)
-                    .orElseThrow(() -> new ApiException("Class with id " + request.classId() + " not found", HttpStatus.NOT_FOUND));
-            Subject subject = subjectRepository.findByIdAndAccountId(request.subjectId(), accountId)
-                    .orElseThrow(() -> new ApiException("Subject with id " + request.subjectId() + " not found", HttpStatus.NOT_FOUND));
-
-            TeacherClassAssignment assignment = new TeacherClassAssignment();
-            assignment.setTeacher(teacher);
-            assignment.setGroup(group);
-            assignment.setSubject(subject);
-            teacher.getClassAssignments().add(assignment);
-        }
-
-        Teacher saved = teacherRepository.save(teacher);
-        String teacherName = saved.getProfile().getFirstName() + " " + saved.getProfile().getLastName();
-        activityService.record(accountId, activityActor.currentUserName(),
-                "assigned " + requests.size() + " subjects to " + teacherName.trim(), null);
-        return List.copyOf(saved.getClassAssignments());
-    }
 
     private void applyQualifications(Teacher teacher, List<TeacherQualificationDto> dtos) {
         teacher.getQualifications().clear();
