@@ -179,7 +179,7 @@ public class ProfileServiceImpl implements ProfileService {
         profileRepository.save(profile);
         smsService.sendMessage(profile.getContactNumber(),
                 "Hi " + profile.getFirstName() + ", your temporary eLearner password is " + temporaryPassword
-                        + ", and expires in 24 hours. Kindly log into the app using the following link "
+                        + ". Kindly log into the app using the following link "
                         + uiUrl + ".");
     }
 
