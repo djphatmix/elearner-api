@@ -113,6 +113,9 @@ public class TeacherServiceImpl implements TeacherService {
         Profile profile = ProfileMapper.toProfile(createTeacherRequest, account);
         Teacher teacher = new Teacher();
         teacher.setProfile(profile);
+        teacher.setGender(createTeacherRequest.gender());
+        teacher.setDateOfBirth(createTeacherRequest.dateOfBirth());
+        teacher.setEmployeeNumber(createTeacherRequest.employeeNumber());
         Teacher savedTeacher = teacherRepository.save(teacher);
         profileService.issueTemporaryPassword(profile);
         return savedTeacher;
@@ -145,6 +148,13 @@ public class TeacherServiceImpl implements TeacherService {
             }
         });
         UpdateUtils.setIfPresent(updateTeacherRequest.contactNumber(), profile::setContactNumber);
+        UpdateUtils.setIfPresent(updateTeacherRequest.identificationType(), profile::setIdentificationType);
+        UpdateUtils.setIfPresent(updateTeacherRequest.identificationNumber(), identificationNumber -> {
+            if (!identificationNumber.equalsIgnoreCase(profile.getIdentificationNumber())) {
+                profileService.checkIfIdentificationNumberAlreadyExists(profile.getAccount().getId(), identificationNumber);
+                profile.setIdentificationNumber(identificationNumber);
+            }
+        });
         UpdateUtils.setIfPresent(updateTeacherRequest.title(), teacher::setTitle);
         UpdateUtils.setIfPresent(updateTeacherRequest.gender(), teacher::setGender);
         UpdateUtils.setIfPresent(updateTeacherRequest.dateOfBirth(), teacher::setDateOfBirth);

@@ -1,6 +1,7 @@
 package ls.co.elearner.learner.dto;
 
 import ls.co.elearner.learner.enums.Gender;
+import ls.co.elearner.profile.enums.IdentificationType;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -21,6 +22,8 @@ public record LearnerListItemResponse(
         String gradeName,
         Instant creationDate,
         String createdBy,
-        String studentNumber
+        String studentNumber,
+        IdentificationType identificationType,
+        String identificationNumber
 ) {
 }

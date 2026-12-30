@@ -163,7 +163,7 @@ class TeacherServiceImplTest {
 
         CreateTeacherRequest request = new CreateTeacherRequest(
                 1L, "Jane", "Doe", "teacher@school.test", "0821234567",
-                IdentificationType.ID, "9001015800088");
+                IdentificationType.ID, "9001015800088", null, null, null);
 
         ApiException exception = assertThrows(ApiException.class,
                 () -> teacherService.addTeacher(request));
@@ -177,7 +177,7 @@ class TeacherServiceImplTest {
         when(teacherRepository.findById(anyLong())).thenReturn(Optional.empty());
 
         UpdateTeacherRequest request = new UpdateTeacherRequest(null, "Jane", null, null, null, null, null,
-                null, null, null, null);
+                null, null, null, null, null, null);
 
         ApiException exception = assertThrows(ApiException.class,
                 () -> teacherService.updateTeacher(99L, request));

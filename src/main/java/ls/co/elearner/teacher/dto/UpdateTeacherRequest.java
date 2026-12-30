@@ -3,6 +3,7 @@ package ls.co.elearner.teacher.dto;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Size;
 import ls.co.elearner.learner.enums.Gender;
+import ls.co.elearner.profile.enums.IdentificationType;
 
 import java.time.LocalDate;
 
@@ -17,6 +18,8 @@ public record UpdateTeacherRequest(
         @Email @Size(max = 120) String emailAddress,
         @Size(max = 40) String contactNumber,
         String address,
-        String photo
+        String photo,
+        IdentificationType identificationType,
+        @Size(max = 40) String identificationNumber
 ) {
 }

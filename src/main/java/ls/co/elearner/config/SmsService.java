@@ -15,13 +15,20 @@ public class SmsService {
     private static final String SOUTH_AFRICA_COUNTRY_CODE = "+27";
 
     private final String fromNumber;
+    private final boolean enabled;
 
-    public SmsService(@Value("${twilio.phone-number}") String fromNumber) {
+    public SmsService(@Value("${twilio.phone-number}") String fromNumber,
+                      @Value("${twilio.enabled:true}") boolean enabled) {
         this.fromNumber = fromNumber;
+        this.enabled = enabled;
     }
 
     public void sendMessage(String to, String body) {
         String normalised = normalisePhoneNumber(to);
+        if (!enabled) {
+            log.warn("SMS disabled (twilio.enabled=false); skipping message to recipient ending in {}", lastFour(normalised));
+            return;
+        }
         try {
             Message.creator(new PhoneNumber(normalised), new PhoneNumber(fromNumber), body).create();
         } catch (RuntimeException ex) {

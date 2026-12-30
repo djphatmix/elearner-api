@@ -55,6 +55,8 @@ twilio:
   account-sid: ${TWILIO_ACCOUNT_SID:}
   auth-token: ${TWILIO_AUTH_TOKEN:}
   phone-number: ${TWILIO_PHONE_NUMBER:}
+  # Set TWILIO_ENABLED=false for local development to skip SMS sending.
+  enabled: ${TWILIO_ENABLED:true}
 
 aws:
   # S3 storage for class note attachments. Set AWS_REGION, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY and AWS_S3_BUCKET.

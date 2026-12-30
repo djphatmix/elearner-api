@@ -42,7 +42,9 @@ public final class LearnerMapper {
                 learner.getGroup() == null ? null : learner.getGroup().getGrade().getName(),
                 learner.getCreatedAt(),
                 learner.getCreatedBy(),
-                learner.getStudentNumber()
+                learner.getStudentNumber(),
+                learner.getProfile().getIdentificationType(),
+                learner.getProfile().getIdentificationNumber()
         );
     }
 

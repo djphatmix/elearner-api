@@ -10,6 +10,7 @@ import ls.co.elearner.auth.security.AuthenticatedUser;
 import ls.co.elearner.exception.ApiException;
 import ls.co.elearner.grade.entity.Grade;
 import ls.co.elearner.grade.entity.Group;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import ls.co.elearner.grade.service.GradeService;
 import ls.co.elearner.learner.dto.AllocateLearnersRequest;
 import ls.co.elearner.learner.dto.CreateLearnerRequest;
@@ -89,18 +90,23 @@ class LearnerServiceImplTest {
     @Mock
     private ActivityActor activityActor;
 
+    @Mock
+    private PasswordEncoder passwordEncoder;
+
     @InjectMocks
-    private LearnerServiceImpl learnerService;
+        private LearnerServiceImpl learnerService;
 
     @Test
     void addLearnerRejectsDuplicateEmailAddress() {
-        when(accountService.getAccount(1L)).thenReturn(new Account());
+        Account account = new Account();
+        account.setId(1L);
+        when(accountService.getAccount(1L)).thenReturn(account);
         doThrow(new ApiException("\"learner@school.test\" is already registered to another user", HttpStatus.CONFLICT))
                 .when(profileService).checkIfEmailAddressAlreadyExists("learner@school.test");
 
         CreateLearnerRequest request = new CreateLearnerRequest(
                 1L, "Jane", "Doe", "learner@school.test", IdentificationType.ID, "9001015800088", "0821234567",
-                null, null, null, null, null);
+                null, null, null, false, "2026MKN99");
 
         ApiException exception = assertThrows(ApiException.class,
                 () -> learnerService.addLearner(request));

@@ -23,6 +23,7 @@ import ls.co.elearner.learner.repository.LearnerRepository;
 import ls.co.elearner.learner.repository.LearnerSlowFlagRepository;
 import ls.co.elearner.auth.security.AuthContext;
 import ls.co.elearner.auth.security.AuthenticatedUser;
+import ls.co.elearner.profile.enums.IdentificationType;
 import ls.co.elearner.profile.enums.Role;
 import ls.co.elearner.teacher.entity.Teacher;
 import ls.co.elearner.teacher.repository.TeacherRepository;
@@ -268,8 +269,51 @@ public class LearnerServiceImpl implements LearnerService {
             assignToGroup(learner, requestedGroupId(updateLearnerRequest), profile.getAccount().getId(),
                     updateLearnerRequest.performedBy());
         }
+        applyIdentification(profile, updateLearnerRequest);
 
         learnerRepository.save(learner);
+    }
+
+    private void applyIdentification(Profile profile, UpdateLearnerRequest request) {
+        if (request.identificationNumber() == null) {
+            return;
+        }
+        String identificationNumber = request.identificationNumber().trim();
+        IdentificationType identificationType = request.identificationType() != null
+                ? request.identificationType()
+                : profile.getIdentificationType();
+        if (identificationNumber.equals(profile.getIdentificationNumber())
+                && identificationType == profile.getIdentificationType()) {
+            return;
+        }
+        if (identificationType == IdentificationType.ID && !isValidLuhn(identificationNumber)) {
+            throw new ApiException("Invalid South African ID number", HttpStatus.BAD_REQUEST);
+        }
+        profileService.checkIfIdentificationNumberAlreadyExists(profile.getAccount().getId(), identificationNumber);
+        boolean usingDefaultPassword = profile.isMustChangePassword();
+        profile.setIdentificationType(identificationType);
+        profile.setIdentificationNumber(identificationNumber);
+        if (usingDefaultPassword) {
+            profile.setPassword(passwordEncoder.encode(identificationNumber));
+        }
+    }
+
+    private boolean isValidLuhn(String value) {
+        if (!value.matches("\\d{13}")) {
+            return false;
+        }
+        int sum = 0;
+        for (int i = 0; i < value.length(); i++) {
+            int digit = value.charAt(value.length() - 1 - i) - '0';
+            if (i % 2 == 1) {
+                digit *= 2;
+                if (digit > 9) {
+                    digit -= 9;
+                }
+            }
+            sum += digit;
+        }
+        return sum % 10 == 0;
     }
 
     private void applyTeacherPersonalDetails(Learner learner, UpdateLearnerRequest request) {
