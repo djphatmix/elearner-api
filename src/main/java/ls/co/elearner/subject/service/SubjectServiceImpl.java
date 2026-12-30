@@ -181,10 +181,9 @@ public class SubjectServiceImpl implements SubjectService {
             Set<String> seen = new HashSet<>();
             for (String raw : topics) {
                 String cleaned = cleanTopic(raw);
-                if (!seen.add(cleaned.toLowerCase(Locale.ROOT))) {
-                    throw new ApiException("Duplicate topic " + cleaned, HttpStatus.BAD_REQUEST);
+                if (seen.add(cleaned.toLowerCase(Locale.ROOT))) {
+                    updated.add(SubjectMapper.toTopic(subject, cleaned));
                 }
-                updated.add(SubjectMapper.toTopic(subject, cleaned));
             }
         }
         if (updated.size() > MAX_TOPICS) {
