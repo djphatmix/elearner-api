@@ -90,13 +90,14 @@ public class ProfileController {
     public ProfilePageResponse getAllProfiles(
             @RequestParam Long accountId,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size) {
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) String search) {
         var caller = AuthContext.get();
         if (caller.role() == Role.ADMIN && !accountId.equals(caller.accountId())) {
             throw new ApiException("You can only view users of your own school", HttpStatus.FORBIDDEN);
         }
         var pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
-        return ProfileMapper.toPageResponse(profileService.getProfilesByAccount(accountId, pageable));
+        return ProfileMapper.toPageResponse(profileService.searchProfilesByAccount(accountId, search, pageable));
     }
 
     @GetMapping("/by-email")

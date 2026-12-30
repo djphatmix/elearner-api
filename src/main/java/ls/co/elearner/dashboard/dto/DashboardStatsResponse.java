@@ -9,6 +9,7 @@ public record DashboardStatsResponse(
         long lessonPeriods,
         long classes,
         long timetableEntries,
+        long classesWithTimetable,
         long assignments,
         long pendingRequests
 ) {

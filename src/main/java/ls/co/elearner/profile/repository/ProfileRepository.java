@@ -29,6 +29,18 @@ public interface ProfileRepository extends JpaRepository<Profile, Long> {
      */
     Page<Profile> findByAccountId(Long accountId, Pageable pageable);
 
+    @Query(value = "SELECT p FROM Profile p WHERE p.account.id = :accountId AND (" +
+            "LOWER(p.firstName) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
+            "LOWER(p.lastName) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
+            "LOWER(p.emailAddress) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
+            "LOWER(p.identificationNumber) LIKE LOWER(CONCAT('%', :search, '%')))",
+            countQuery = "SELECT COUNT(p) FROM Profile p WHERE p.account.id = :accountId AND (" +
+            "LOWER(p.firstName) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
+            "LOWER(p.lastName) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
+            "LOWER(p.emailAddress) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
+            "LOWER(p.identificationNumber) LIKE LOWER(CONCAT('%', :search, '%')))")
+    Page<Profile> searchByAccountId(@Param("accountId") Long accountId, @Param("search") String search, Pageable pageable);
+
     Page<Profile> findByAccountIdAndRole(Long accountId, Role role, Pageable pageable);
 
     Page<Profile> findByAccountIdAndRoleAndStatus(Long accountId, Role role, AccountStatus status, Pageable pageable);

@@ -124,4 +124,30 @@ class ProfileServiceImplTest {
         assertSame(page, result);
         verify(profileRepository).findByAccountId(3L, pageable);
     }
+
+    @Test
+    void searchWithBlankTermReturnsAllProfilesForAccount() {
+        Pageable pageable = PageRequest.of(0, 10);
+        Page<Profile> page = new PageImpl<>(List.of(new Profile()));
+        when(profileRepository.findByAccountId(3L, pageable)).thenReturn(page);
+
+        Page<Profile> result = profileService.searchProfilesByAccount(3L, "   ", pageable);
+
+        assertSame(page, result);
+        verify(profileRepository).findByAccountId(3L, pageable);
+        verify(profileRepository, never()).searchByAccountId(anyLong(), anyString(), any(Pageable.class));
+    }
+
+    @Test
+    void searchWithTermDelegatesTrimmedTermToRepositoryScopedToAccount() {
+        Pageable pageable = PageRequest.of(0, 10);
+        Page<Profile> page = new PageImpl<>(List.of(new Profile()));
+        when(profileRepository.searchByAccountId(3L, "dlamini", pageable)).thenReturn(page);
+
+        Page<Profile> result = profileService.searchProfilesByAccount(3L, "  dlamini  ", pageable);
+
+        assertSame(page, result);
+        verify(profileRepository).searchByAccountId(3L, "dlamini", pageable);
+        verify(profileRepository, never()).findByAccountId(anyLong(), any(Pageable.class));
+    }
 }

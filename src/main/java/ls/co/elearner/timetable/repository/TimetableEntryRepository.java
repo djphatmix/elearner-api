@@ -38,6 +38,10 @@ public interface TimetableEntryRepository extends JpaRepository<TimetableEntry, 
 
     long countByGroupGradeAccountId(Long accountId);
 
+    @Query("select count(distinct t.group.id) from TimetableEntry t "
+            + "where t.group.grade.account.id = :accountId")
+    long countDistinctClassesWithTimetableByAccountId(@Param("accountId") Long accountId);
+
     @Query("select distinct t.teacher.id, t.group.id, t.subject.id from TimetableEntry t "
             + "where t.group.grade.account.id = :accountId and t.teacher is not null")
     List<Object[]> findDistinctTeachingAssignmentKeysByAccountId(@Param("accountId") Long accountId);

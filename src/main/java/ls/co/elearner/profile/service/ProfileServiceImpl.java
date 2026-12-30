@@ -140,6 +140,15 @@ public class ProfileServiceImpl implements ProfileService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Page<Profile> searchProfilesByAccount(Long accountId, String search, Pageable pageable) {
+        if (search == null || search.isBlank()) {
+            return profileRepository.findByAccountId(accountId, pageable);
+        }
+        return profileRepository.searchByAccountId(accountId, search.trim(), pageable);
+    }
+
+    @Override
     @Transactional
     public Profile createProfile(Account account, FirstAdministratorRequest firstAdministratorRequest, Role role, Instant createdAt) {
         return createProfile(account, firstAdministratorRequest, role, createdAt, null);

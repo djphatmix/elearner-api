@@ -52,6 +52,7 @@ public class DashboardServiceImpl implements DashboardService {
                 periodRepository.countByAccountIdAndPeriodType(accountId, PeriodType.LESSON),
                 groupRepository.countByGradeAccountId(accountId),
                 timetableEntryRepository.countByGroupGradeAccountId(accountId),
+                timetableEntryRepository.countDistinctClassesWithTimetableByAccountId(accountId),
                 timetableEntryRepository.countDistinctTeachingAssignmentsByAccountId(accountId),
                 0
         );

@@ -18,6 +18,8 @@ public interface ProfileService {
 
     Page<Profile> getProfilesByAccount(Long accountId, Pageable pageable);
 
+    Page<Profile> searchProfilesByAccount(Long accountId, String search, Pageable pageable);
+
     Optional<Profile> findByEmailAddress(String emailAddress);
 
     void checkIfEmailAddressAlreadyExists(String emailAddress);
