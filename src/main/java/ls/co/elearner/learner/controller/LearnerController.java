@@ -3,6 +3,7 @@ package ls.co.elearner.learner.controller;
 import jakarta.validation.Valid;
 import ls.co.elearner.auth.security.AuthContext;
 import ls.co.elearner.exception.ApiException;
+import ls.co.elearner.profile.dto.CreatedProfileResponse;
 import ls.co.elearner.learner.dto.AllocateLearnersRequest;
 import ls.co.elearner.learner.dto.AllocationHistoryResponse;
 import ls.co.elearner.learner.dto.CreateLearnerRequest;
@@ -36,8 +37,8 @@ public class LearnerController {
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    public void addLearner(@Valid @RequestBody CreateLearnerRequest createLearnerRequest) {
-        learnerService.addLearner(createLearnerRequest);
+    public CreatedProfileResponse addLearner(@Valid @RequestBody CreateLearnerRequest createLearnerRequest) {
+        return new CreatedProfileResponse(learnerService.addLearner(createLearnerRequest));
     }
 
     @GetMapping

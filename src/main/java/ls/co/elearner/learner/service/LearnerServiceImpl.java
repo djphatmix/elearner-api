@@ -118,7 +118,7 @@ public class LearnerServiceImpl implements LearnerService {
 
     @Override
     @Transactional
-    public void addLearner(CreateLearnerRequest createLearnerRequest) {
+    public Long addLearner(CreateLearnerRequest createLearnerRequest) {
         Account account = accountService.getAccount(createLearnerRequest.accountId());
 
         String studentNumber = resolveStudentNumber(createLearnerRequest, account.getId());
@@ -133,7 +133,7 @@ public class LearnerServiceImpl implements LearnerService {
         Group group = resolveGroup(createLearnerRequest.groupId(), account.getId());
         Learner learner = LearnerMapper.toLearner(createLearnerRequest, profile, group);
         learner.setStudentNumber(studentNumber);
-        learnerRepository.save(learner);
+        return learnerRepository.save(learner).getProfile().getId();
     }
 
     private String resolveStudentNumber(CreateLearnerRequest request, Long accountId) {

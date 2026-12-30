@@ -171,7 +171,7 @@ class LearnerServiceImplTest {
         CreateLearnerRequest request = new CreateLearnerRequest(
                 1L, "Jane", "Doe", "jane@school.test", IdentificationType.ID, "9001015800088", "0821234567",
                 null, null, null, true, null);
-
+        stubSaveReturnsArgument();
         learnerService.addLearner(request);
 
         ArgumentCaptor<Learner> captor = ArgumentCaptor.forClass(Learner.class);
@@ -195,6 +195,7 @@ class LearnerServiceImplTest {
         CreateLearnerRequest request = new CreateLearnerRequest(
                 1L, "Jane", "Doe", "jane@school.test", IdentificationType.ID, "9001015800088", "0821234567",
                 null, null, null, true, null);
+        stubSaveReturnsArgument();
 
         learnerService.addLearner(request);
 
@@ -219,6 +220,7 @@ class LearnerServiceImplTest {
         CreateLearnerRequest request = new CreateLearnerRequest(
                 1L, "Jane", "Doe", "jane@school.test", IdentificationType.ID, "9001015800088", "0821234567",
                 null, null, null, true, null);
+        stubSaveReturnsArgument();
 
         learnerService.addLearner(request);
 
@@ -248,6 +250,7 @@ class LearnerServiceImplTest {
         CreateLearnerRequest request = new CreateLearnerRequest(
                 1L, "Jane", "Doe", "jane@school.test", IdentificationType.ID, "9001015800088", "0821234567",
                 null, null, null, false, "MANUAL-123");
+        stubSaveReturnsArgument();
 
         learnerService.addLearner(request);
 
@@ -286,6 +289,7 @@ class LearnerServiceImplTest {
         CreateLearnerRequest request = new CreateLearnerRequest(
                 1L, "Jane", "Doe", "jane@school.test", IdentificationType.ID, "9001015800088", "0821234567",
                 null, null, null, true, null);
+        stubSaveReturnsArgument();
 
         learnerService.addLearner(request);
 
@@ -563,4 +567,9 @@ class LearnerServiceImplTest {
         verify(gradeService, never()).getGroupForAccount(any(), any());
         verify(learnerGroupAllocationRepository).save(any(LearnerGroupAllocation.class));
     }
+
+    private void stubSaveReturnsArgument() {
+        when(learnerRepository.save(any(Learner.class))).thenAnswer(inv -> inv.getArgument(0));
+    }
+
 }

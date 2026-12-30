@@ -77,8 +77,8 @@ class LearnerControllerTest {
 
     @Test
     void duplicateEmailAddressReturnsConflict() throws Exception {
-        doThrow(new ApiException("\"learner@school.test\" is already registered to another user", HttpStatus.CONFLICT))
-                .when(learnerService).addLearner(any());
+        when(learnerService.addLearner(any()))
+                .thenThrow(new ApiException("\"learner@school.test\" is already registered to another user", HttpStatus.CONFLICT));
 
         mockMvc.perform(post("/api/learners")
                         .contentType("application/json")

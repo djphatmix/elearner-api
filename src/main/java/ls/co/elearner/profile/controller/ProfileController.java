@@ -7,6 +7,7 @@ import ls.co.elearner.account.service.AccountService;
 import ls.co.elearner.auth.security.AuthContext;
 import ls.co.elearner.exception.ApiException;
 import ls.co.elearner.profile.dto.CreateProfileRequest;
+import ls.co.elearner.profile.dto.CreatedProfileResponse;
 import ls.co.elearner.profile.dto.ProfilePageResponse;
 import ls.co.elearner.profile.dto.ProfileResponse;
 import ls.co.elearner.profile.dto.UpdateProfileRequest;
@@ -47,7 +48,7 @@ public class ProfileController {
     }
 
     @PostMapping
-    public ResponseEntity<Void> createProfile(@Valid @RequestBody CreateProfileRequest request) {
+    public ResponseEntity<CreatedProfileResponse> createProfile(@Valid @RequestBody CreateProfileRequest request) {
         var caller = AuthContext.get();
         if (caller.role() == Role.ADMIN) {
             if (!request.accountId().equals(caller.accountId())) {
@@ -70,7 +71,8 @@ public class ProfileController {
                 request.identificationNumber());
         Profile profile = profileService.createProfile(account, administrator, request.role(), Instant.now(), request.dateOfBirth());
 
-        return ResponseEntity.created(URI.create("/api/profiles/" + profile.getId())).build();
+        return ResponseEntity.created(URI.create("/api/profiles/" + profile.getId()))
+                .body(new CreatedProfileResponse(profile.getId()));
     }
 
     @GetMapping

@@ -15,7 +15,7 @@ import java.util.List;
 
 public interface LearnerService {
 
-    void addLearner(CreateLearnerRequest createLearnerRequest);
+    Long addLearner(CreateLearnerRequest createLearnerRequest);
 
     Page<Learner> listLearners(Long accountId, Long gradeId, Long groupId, Boolean unassignedOnly, Pageable pageable);
 
