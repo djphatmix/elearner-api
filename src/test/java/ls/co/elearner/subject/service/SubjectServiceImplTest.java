@@ -17,6 +17,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -114,17 +115,20 @@ class SubjectServiceImplTest {
     }
 
     @Test
-    void createSubjectRejectsDuplicateTopicsIgnoringCase() {
+    void createSubjectSkipsDuplicateTopicsIgnoringCase() {
         Account account = new Account();
         account.setId(4L);
         when(accountService.getAccount(4L)).thenReturn(account);
         when(subjectRepository.existsByAccountIdAndCode(4L, "MATH")).thenReturn(false);
+        when(subjectRepository.save(any(Subject.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        ApiException ex = assertThrows(ApiException.class, () -> subjectService.createSubject(
-                new CreateSubjectRequest(4L, "MATH", "Mathematics", null, null,
-                        List.of("Algebra", "algebra"), null)));
+        subjectService.createSubject(new CreateSubjectRequest(4L, "MATH", "Mathematics", null, null,
+                List.of("Algebra", "algebra"), null));
 
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getHttpStatus());
+        ArgumentCaptor<Subject> captor = ArgumentCaptor.forClass(Subject.class);
+        verify(subjectRepository).save(captor.capture());
+        assertEquals(1, captor.getValue().getTopics().size());
+        assertEquals("Algebra", captor.getValue().getTopics().get(0).getName());
     }
 
     @Test

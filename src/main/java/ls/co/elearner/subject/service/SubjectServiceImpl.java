@@ -23,8 +23,10 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 @Service
@@ -176,22 +178,30 @@ public class SubjectServiceImpl implements SubjectService {
     }
 
     private void applyTopics(Subject subject, List<String> topics) {
-        List<SubjectTopic> updated = new ArrayList<>();
+        Map<String, String> wanted = new LinkedHashMap<>();
         if (topics != null) {
-            Set<String> seen = new HashSet<>();
             for (String raw : topics) {
                 String cleaned = cleanTopic(raw);
-                if (seen.add(cleaned.toLowerCase(Locale.ROOT))) {
-                    updated.add(SubjectMapper.toTopic(subject, cleaned));
-                }
+                wanted.putIfAbsent(cleaned.toLowerCase(Locale.ROOT), cleaned);
             }
         }
-        if (updated.size() > MAX_TOPICS) {
+        if (wanted.size() > MAX_TOPICS) {
             throw new ApiException("A subject can have at most " + MAX_TOPICS + " topics", HttpStatus.BAD_REQUEST);
         }
-        // Topics teachers added for a grade are not part of the admin's list, so they are kept.
-        subject.getTopics().removeIf(topic -> topic.getGrade() == null);
-        subject.getTopics().addAll(updated);
+        // Grade-scoped topics are not part of the admin's list, so they are kept.
+        // Existing admin-level rows that are still wanted are reused, not re-inserted: inserting them again
+        // would hit the unique index because Hibernate runs inserts before the orphan deletes on flush.
+        Set<String> existing = new HashSet<>();
+        subject.getTopics().removeIf(topic -> topic.getGrade() == null
+                && !wanted.containsKey(topic.getName().toLowerCase(Locale.ROOT)));
+        subject.getTopics().stream()
+                .filter(topic -> topic.getGrade() == null)
+                .forEach(topic -> existing.add(topic.getName().toLowerCase(Locale.ROOT)));
+        wanted.forEach((key, name) -> {
+            if (!existing.contains(key)) {
+                subject.getTopics().add(SubjectMapper.toTopic(subject, name));
+            }
+        });
     }
 
     private void applyWeighting(Subject subject, SubjectWeightingRequest weighting) {
