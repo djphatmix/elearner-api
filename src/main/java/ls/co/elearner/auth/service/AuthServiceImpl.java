@@ -53,6 +53,8 @@ public class AuthServiceImpl implements AuthService {
             firstLogin = true;
         } else if (profile.getStatus() != AccountStatus.ACTIVE) {
             throw new BadCredentialsException("Profile is suspended");
+        } else {
+            firstLogin = profile.isMustChangePassword();
         }
         recordLogin(profile);
         return issueSession(profile, firstLogin);

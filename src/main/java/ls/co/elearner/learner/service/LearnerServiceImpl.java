@@ -36,6 +36,7 @@ import ls.co.elearner.timetable.repository.TimetableEntryRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -64,6 +65,7 @@ public class LearnerServiceImpl implements LearnerService {
     private final LearnerSlowFlagRepository learnerSlowFlagRepository;
     private final SubjectRepository subjectRepository;
     private final AccountRepository accountRepository;
+    private final PasswordEncoder passwordEncoder;
 
     public LearnerServiceImpl(LearnerRepository learnerRepository,
                               LearnerGroupAllocationRepository learnerGroupAllocationRepository,
@@ -76,7 +78,8 @@ public class LearnerServiceImpl implements LearnerService {
                               TeacherRepository teacherRepository,
                               LearnerSlowFlagRepository learnerSlowFlagRepository,
                               SubjectRepository subjectRepository,
-                              AccountRepository accountRepository) {
+                              AccountRepository accountRepository,
+                              PasswordEncoder passwordEncoder) {
         this.learnerRepository = learnerRepository;
         this.learnerGroupAllocationRepository = learnerGroupAllocationRepository;
         this.profileService = profileService;
@@ -89,6 +92,7 @@ public class LearnerServiceImpl implements LearnerService {
         this.learnerSlowFlagRepository = learnerSlowFlagRepository;
         this.subjectRepository = subjectRepository;
         this.accountRepository = accountRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Override
@@ -130,6 +134,8 @@ public class LearnerServiceImpl implements LearnerService {
         profileService.checkIfIdentificationNumberAlreadyExists(account.getId(), createLearnerRequest.identificationNumber());
 
         Profile profile = ProfileMapper.toProfile(createLearnerRequest, account, emailAddress);
+        profile.setPassword(passwordEncoder.encode(createLearnerRequest.identificationNumber()));
+        profile.setMustChangePassword(true);
         Group group = resolveGroup(createLearnerRequest.groupId(), account.getId());
         Learner learner = LearnerMapper.toLearner(createLearnerRequest, profile, group);
         learner.setStudentNumber(studentNumber);
@@ -137,11 +143,11 @@ public class LearnerServiceImpl implements LearnerService {
     }
 
     private String resolveStudentNumber(CreateLearnerRequest request, Long accountId) {
-        if (Boolean.TRUE.equals(request.generateStudentNumber())) {
+        String manual = blankToNull(request.studentNumber());
+        if (Boolean.TRUE.equals(request.generateStudentNumber()) || manual == null) {
             return generateStudentNumber(accountId);
         }
-        String manual = blankToNull(request.studentNumber());
-        if (manual != null && learnerRepository.existsByStudentNumber(manual)) {
+        if (learnerRepository.existsByStudentNumber(manual)) {
             throw new IllegalArgumentException("Student number " + manual + " is already in use");
         }
         return manual;
@@ -153,13 +159,18 @@ public class LearnerServiceImpl implements LearnerService {
         if (account.getSchoolCode() == null) {
             account.setSchoolCode(resolveUniqueSchoolCode(account.getName()));
         }
-        int next = account.getStudentNumberCounter() + 1;
-        if (next > 99) {
-            throw new IllegalArgumentException("Student number sequence exhausted for this school");
-        }
-        account.setStudentNumberCounter(next);
         int year = LocalDate.now().getYear();
-        return year + account.getSchoolCode() + String.format("%02d", next);
+        int next = account.getStudentNumberCounter();
+        String candidate;
+        do {
+            next++;
+            if (next > 99) {
+                throw new IllegalArgumentException("Student number sequence exhausted for this school");
+            }
+            candidate = year + account.getSchoolCode() + String.format("%02d", next);
+        } while (learnerRepository.existsByStudentNumber(candidate));
+        account.setStudentNumberCounter(next);
+        return candidate;
     }
 
     private String resolveUniqueSchoolCode(String schoolName) {

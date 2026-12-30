@@ -36,6 +36,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/auth/login", "/api/auth/logout").permitAll()
+                        .requestMatchers("/error").permitAll()
                         // Any authenticated role may read an account; the controller restricts non-super-admins to their own.
                         // Listing/creating/updating accounts remain platform-level, super-admin-only actions.
                         .requestMatchers(HttpMethod.GET, "/api/accounts/*").authenticated()
